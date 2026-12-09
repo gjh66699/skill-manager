@@ -12,6 +12,7 @@ server.log
 /*.jpg
 /shot-*.png
 /_*.py
+!sync.py
 /_*.js
 
 # Python

@@ -270,48 +270,151 @@ def is_enabled(aid, cfg):
     return True if en is None else (aid in en)
 
 
-def detect_mcp_files(root: Path):
-    """返回 [(路径, 格式)]，路径可能是相对 root 的，也可能是绝对路径"""
-    hits = []
-    for fn in ("mcp.json", ".mcp.json", "mcp_settings.json",
-               "claude_desktop_config.json", "mcp-config.json"):
-        if (root / fn).is_file():
-            hits.append((fn, "json"))
+# 不同 agent 用的顶层键名不统一，这里全部认
+MCP_TOP_KEYS = ("mcpServers", "mcp_servers", "mcp", "context_servers", "servers", "mcp_clients")
+# server 条目里至少要有其中之一，才判定为真配置
+MCP_ENTRY_KEYS = ("command", "url", "type", "transport", "endpoint", "serverUrl")
+# 文件名里出现这些词才值得读一下（避免遍历几百个无关文件）
+MCP_NAME_HINTS = ("mcp", "config", "setting", "claude", "opencode", "agent", "tool")
 
-    # Claude Code 的 MCP 配置在家目录根，不在 .claude/ 里面
+
+def _strip_jsonc(text: str) -> str:
+    """去掉 JSONC 的行注释与块注释（跳过字符串内部）"""
+    out, i, n = [], 0, len(text)
+    in_str, quote, esc = False, "", False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == quote:
+                in_str = False
+            i += 1
+            continue
+        if c in "\"'":
+            in_str, quote = True, c
+            out.append(c)
+            i += 1
+            continue
+        if text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            i += 2
+            while i < n and not text.startswith("*/", i):
+                i += 1
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def load_json_any(p: Path):
+    """读取 JSON 或 JSONC，自动去注释与尾逗号"""
+    raw = p.read_text(encoding="utf-8-sig", errors="ignore")
+    try:
+        return json.loads(raw)
+    except Exception:
+        cleaned = _strip_jsonc(raw)
+        cleaned = re.sub(r",\s*([}\]])", r"\1", cleaned)   # 去尾逗号
+        return json.loads(cleaned)
+
+
+def _json_has_mcp(p: Path) -> bool:
+    try:
+        raw = p.read_text(encoding="utf-8", errors="ignore")
+        if len(raw) > 4_000_000:          # 超大文件跳过
+            return False
+        d = load_json_any(p)
+    except Exception:
+        return False
+    if not isinstance(d, dict):
+        return False
+    for k in MCP_TOP_KEYS:
+        v = d.get(k)
+        if not isinstance(v, dict) or not v:
+            continue
+        # 值是 {名字: {command/url/...}} 才算
+        for name, cfg in list(v.items())[:4]:
+            if isinstance(cfg, dict) and any(x in cfg for x in MCP_ENTRY_KEYS):
+                return True
+            # 嵌套一层（如 mcp -> servers -> {...}）
+            if isinstance(cfg, dict):
+                for _, c2 in list(cfg.items())[:3]:
+                    if isinstance(c2, dict) and any(x in c2 for x in MCP_ENTRY_KEYS):
+                        return True
+    return False
+
+
+def _toml_has_mcp(p: Path) -> bool:
+    try:
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return False
+    return "mcp_servers" in txt or "[mcp." in txt or "mcpServers" in txt
+
+
+def _yaml_has_mcp(p: Path) -> bool:
+    try:
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return False
+    for line in txt.splitlines():
+        st = line.strip()
+        if st in ("mcpServers:", "mcp_servers:", "mcp:", "extensions:", "context_servers:"):
+            return True
+    return False
+
+
+def detect_mcp_files(root: Path):
+    """返回 [(路径, 格式)]。路径可能是相对 root 的，也可能是绝对路径。
+       不依赖固定文件名 —— 按内容判断，所以任何 agent 的命名风格都能认出来。"""
+    hits = []
+    seen = set()
+
+    def add(path: Path, fmt: str):
+        key = str(path)
+        if key in seen:
+            return
+        seen.add(key)
+        hits.append((key if path.is_absolute() else path.name, fmt))
+
+    def scan_dir(d: Path, depth: int = 0):
+        try:
+            entries = sorted(d.iterdir())
+        except (OSError, PermissionError):
+            return
+        for e in entries:
+            if len(hits) >= 6:
+                return
+            if e.is_file():
+                name = e.name.lower()
+                suf = e.suffix.lower()
+                if suf in (".json", ".jsonc") and any(h in name for h in MCP_NAME_HINTS):
+                    if _json_has_mcp(e):
+                        add(e, "json")
+                elif suf == ".toml" and any(h in name for h in MCP_NAME_HINTS):
+                    if _toml_has_mcp(e):
+                        add(e, "toml")
+                elif suf in (".yaml", ".yml") and any(h in name for h in MCP_NAME_HINTS):
+                    if _yaml_has_mcp(e):
+                        add(e, "yaml")
+            elif e.is_dir() and depth == 0 and e.name.lower() in ("mcp", "config", "settings"):
+                scan_dir(e, depth + 1)
+
+    scan_dir(root)
+
+    # Claude Code 的配置在家目录根，不在 .claude/ 里面
     if root.name == ".claude":
         p = HOME / ".claude.json"
-        if p.is_file():
-            try:
-                d = json.loads(p.read_text(encoding="utf-8", errors="ignore"))
-                if isinstance(d, dict) and (d.get("mcpServers") or d.get("mcp")):
-                    hits.append((str(p), "json"))
-            except Exception:
-                pass
+        if p.is_file() and _json_has_mcp(p):
+            add(p, "json")
 
-    # 子目录形式的（如 ~/.junie/mcp/*.json）
-    sub = root / "mcp"
-    if sub.is_dir():
-        for p in sorted(sub.glob("*.json")):
-            hits.append((str(p), "json"))
-
-    cfg = root / "config.toml"
-    if cfg.is_file():
-        try:
-            txt = cfg.read_text(encoding="utf-8", errors="ignore")
-            if "mcp_servers" in txt:
-                hits.append(("config.toml", "toml"))
-        except OSError:
-            pass
-
-    st = root / "settings.json"
-    if st.is_file():
-        try:
-            d = json.loads(st.read_text(encoding="utf-8", errors="ignore"))
-            if isinstance(d, dict) and (d.get("mcpServers") or d.get("mcp")):
-                hits.append(("settings.json", "json"))
-        except Exception:
-            pass
     return hits
 
 
@@ -432,6 +535,43 @@ def act_agent_probe(payload):
     }, ensure_ascii=False)
 
 
+# 不在 ~/.xxx 布局下的 agent，配置散落在各处，这里显式登记
+def _known_locations():
+    """返回 [(id, label, root, 自定义 mcp 文件或 None)]"""
+    appdata = os.environ.get("APPDATA", "")
+    localapp = os.environ.get("LOCALAPPDATA", "")
+    items = [
+        # Claude 桌面版
+        ("claude-desktop", "Claude Desktop",
+         Path(appdata) / "Claude" if appdata else None,
+         "claude_desktop_config.json"),
+        # Windsurf（原 Codeium）
+        ("windsurf", "Windsurf", HOME / ".codeium" / "windsurf", "mcp_config.json"),
+        ("windsurf2", "Windsurf", HOME / ".windsurf", None),
+        # VS Code 的 Cline / Roo Code —— 存在扩展的 globalStorage 里
+        ("cline", "Cline",
+         Path(appdata) / "Code" / "User" / "globalStorage" / "saoudrizwan.claude-dev"
+         if appdata else None, "settings/cline_mcp_settings.json"),
+        ("roo", "Roo Code",
+         Path(appdata) / "Code" / "User" / "globalStorage" / "rooveterinaryinc.roo-cline"
+         if appdata else None, "settings/mcp_settings.json"),
+        # Continue.dev
+        ("continue", "Continue", HOME / ".continue", "config.json"),
+        # Zed
+        ("zed", "Zed", HOME / ".config" / "zed", "settings.json"),
+        # OpenCode
+        ("opencode", "OpenCode", HOME / ".config" / "opencode", "opencode.json"),
+        # Goose
+        ("goose", "Goose", HOME / ".config" / "goose", "config.yaml"),
+        # Amp
+        ("amp", "Amp", HOME / ".config" / "amp", "settings.json"),
+        # Kiro
+        ("kiro", "Kiro", HOME / ".kiro" / "settings", "mcp.json"),
+        # VS Code 工作区级（放在项目里，不作为 agent 登记）
+    ]
+    return [(i, l, r, f) for i, l, r, f in items if r is not None and Path(r).exists()]
+
+
 def discover_agents():
     agents = []
     try:
@@ -463,8 +603,33 @@ def discover_agents():
             "plugins_dir": str(plugins_dir) if has_plugins else None,
         })
 
-    # 追加手动添加的
+    # 追加已知位置（非 ~/.xxx 布局的 agent）
     seen = {a["id"] for a in agents}
+    for kid, label, kroot, kfile in _known_locations():
+        if kid in seen or kid in SKIP_DIRS:
+            continue
+        root = Path(kroot)
+        if not root.is_dir():
+            continue
+        mf = []
+        if kfile:
+            fpath = root / kfile
+            if fpath.is_file():
+                fmt = "toml" if fpath.suffix.lower() == ".toml" else \
+                      "yaml" if fpath.suffix.lower() in (".yaml", ".yml") else "json"
+                mf.append((kfile, fmt))
+        if not mf:
+            mf = detect_mcp_files(root)
+        if not mf:
+            continue
+        agents.append({
+            "id": kid, "label": label, "root": str(root),
+            "skills_dir": None, "mcp_files": mf,
+            "plugins_dir": None,
+        })
+        seen.add(kid)
+
+    # 追加手动添加的
     for c in load_custom_agents():
         if c.get("id") in seen:
             continue
@@ -491,14 +656,22 @@ def norm_server_cfg(cfg):
     out = {}
     cmd = cfg.get("command")
     args = cfg.get("args") or cfg.get("arguments") or []
+    # OpenCode 把参数塞进 command 数组里：["node", "cli.js"]
+    if isinstance(cmd, list):
+        full = [str(x) for x in cmd]
+        cmd = full[0] if full else None
+        args = full[1:] + (list(args) if isinstance(args, list) else [])
     url = cfg.get("url") or cfg.get("endpoint") or cfg.get("serverUrl")
     t = cfg.get("type") or cfg.get("transport")
+    TYPE_MAP = {"local": "stdio", "remote": "http", "sse": "http", "streamable-http": "http"}
+    if isinstance(t, str):
+        t = TYPE_MAP.get(t.lower(), t)
     if url:
         out["type"] = t or "http"
         out["url"] = url
     elif cmd:
         out["type"] = t or "stdio"
-        out["command"] = cmd
+        out["command"] = str(cmd)
         out["args"] = [str(a) for a in args] if isinstance(args, list) else [str(args)]
     env = cfg.get("env") or cfg.get("envs") or cfg.get("environment")
     if isinstance(env, dict) and env:
@@ -506,6 +679,8 @@ def norm_server_cfg(cfg):
                       for k, v in env.items()}
     if cfg.get("disabled") is True or cfg.get("enabled") is False:
         out["disabled"] = True
+    elif cfg.get("enabled") is True:
+        out["disabled"] = False
     return out
 
 
@@ -542,29 +717,70 @@ def cfg_fingerprint(ncfg):
     return json.dumps(c, sort_keys=True, ensure_ascii=False)
 
 
+def _pick_raw(d: dict):
+    """从各种顶层键名里挑出 server 字典"""
+    for k in MCP_TOP_KEYS:
+        v = d.get(k)
+        if isinstance(v, dict) and v:
+            # 再嵌一层的情况：mcp -> servers -> {...}
+            if "servers" in v and isinstance(v["servers"], dict) and v["servers"]:
+                return v["servers"]
+            return v
+    return {}
+
+
 def read_mcp(root: Path, fn: str, fmt: str):
     """返回 {name: normalized_cfg}，失败返回 ({}, err)"""
     p = mcp_file_path(str(root), fn)
     try:
         if fmt == "json":
-            d = json.loads(p.read_text(encoding="utf-8-sig", errors="ignore"))
+            d = load_json_any(p)
             if not isinstance(d, dict):
                 return {}, "格式不是对象"
-            raw = d.get("mcpServers") or d.get("mcp") or d.get("servers") or {}
-            if isinstance(raw, dict) and "servers" in raw and isinstance(raw["servers"], dict):
-                raw = raw["servers"]
+            raw = _pick_raw(d)
             if not isinstance(raw, dict):
                 return {}, "mcpServers 不是对象"
             return {k: norm_server_cfg(v) for k, v in raw.items()
                     if isinstance(v, dict) and norm_server_cfg(v)}, None
-        else:
+        if fmt == "toml":
             import tomllib
             d = tomllib.loads(p.read_text(encoding="utf-8", errors="ignore"))
-            raw = d.get("mcp_servers") or d.get("mcpServers") or {}
+            raw = _pick_raw(d)
             return {k: norm_server_cfg(v) for k, v in raw.items()
                     if isinstance(v, dict) and norm_server_cfg(v)}, None
+        if fmt == "yaml":
+            txt = p.read_text(encoding="utf-8", errors="ignore")
+            return _parse_yaml_mcp(txt), None
+        return {}, f"不支持的格式 {fmt}"
     except Exception as e:
         return {}, f"{type(e).__name__}: {e}"
+
+
+def _parse_yaml_mcp(text: str):
+    """轻量 YAML 解析：只抠出 mcpServers 下的 {name: {k: v}} 两层。
+       不追求通用性，够读 Goose / 自定义 YAML 配置即可。"""
+    out, cur, in_mcp = {}, None, False
+    base = None
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        st = raw.strip()
+        if not in_mcp:
+            if st.rstrip(":") in ("mcpServers", "mcp_servers", "mcp"):
+                in_mcp, base = True, indent
+            continue
+        if base is not None and indent <= base and not st.startswith("-"):
+            break
+        if st.endswith(":") and (base is None or indent == base + 2):
+            cur = st[:-1].strip()
+            out[cur] = {}
+        elif cur and ":" in st:
+            k, v = st.split(":", 1)
+            v = v.strip().strip('"\'').strip("[]")
+            out[cur][k.strip()] = v
+    return {k: norm_server_cfg(v) for k, v in out.items()
+            if isinstance(v, dict) and norm_server_cfg(v)}
 
 
 def read_plugins(agent):
@@ -2007,6 +2223,21 @@ def make_handler():
                     return self._send(200, scan())
                 except Exception:
                     return self._send(500, {"error": traceback.format_exc()})
+            if path.startswith("/docs/"):
+                fn = path.split("/")[-1]
+                fp = HUB_DIR / "docs" / fn
+                try:
+                    if fp.is_file() and fp.resolve().parent == (HUB_DIR / "docs").resolve():
+                        data = fp.read_bytes()
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                except Exception:
+                    pass
+                return self._send(404, {"error": "not found"})
             if path.startswith("/icons/"):
                 fn = path.split("/")[-1]
                 fp = ICONS_DIR / fn
