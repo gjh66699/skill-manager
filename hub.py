@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ToolHub - 本机 AI 工具的 skills / MCP / plugins 统一管理器
+Skill Manager - 本机 AI 工具的 skills / MCP / plugins 统一管理器
 
 只做三件事：
   1. 扫描：把散落在各 agent 目录下的 skills、MCP 配置、插件汇总成一张表
@@ -140,18 +140,18 @@ _CENTRAL_OVERRIDE = None
 
 
 def set_central_dir(path):
-    """命令行 --central 或环境变量 TOOLHUB_CENTRAL 指定中心库位置"""
+    """命令行 --central 或环境变量 SKILL_MANAGER_CENTRAL 指定中心库位置"""
     global _CENTRAL_OVERRIDE
     _CENTRAL_OVERRIDE = Path(str(path)).expanduser() if path else None
 
 
 def central_skills_dir() -> Path:
     """中心 skill 库。
-       优先级：--central 参数 > 环境变量 TOOLHUB_CENTRAL > ~/.agent-skills/skills > ~/.agent-skills
+       优先级：--central 参数 > 环境变量 SKILL_MANAGER_CENTRAL > ~/.agent-skills/skills > ~/.agent-skills
     """
     if _CENTRAL_OVERRIDE:
         return Path(os.path.realpath(str(_CENTRAL_OVERRIDE)))
-    env = os.environ.get("TOOLHUB_CENTRAL")
+    env = os.environ.get("SKILL_MANAGER_CENTRAL")
     if env:
         return Path(os.path.realpath(str(Path(env).expanduser())))
     base = HOME / ".agent-skills"
@@ -2077,7 +2077,7 @@ def main():
         print("端口都被占用，放弃", file=sys.stderr)
         return
     url = f"http://{args.host}:{port}/"
-    print(f"ToolHub 已启动: {url}")
+    print(f"Skill Manager 已启动: {url}")
     print(f"  中心库: {central_skills_dir()}")
     print(f"  备份:   {BACKUP_DIR}")
     if args.open:
