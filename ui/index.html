@@ -548,6 +548,54 @@ input[type=checkbox]:active{transform:scale(.88)}
 input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 @keyframes checkPop{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
 
+
+/* ---------- skill 卡片网格 ---------- */
+.skgrid2{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(292px,1fr));gap:9px;
+}
+.skcard{
+  background:var(--s2);border:1px solid var(--line);border-radius:11px;
+  padding:13px 14px 12px;position:relative;
+  display:flex;flex-direction:column;gap:7px;min-height:108px;
+  transition:border-color var(--dur) var(--ease-io),background var(--dur),
+             transform .22s var(--ease);
+}
+.skcard:hover{border-color:var(--line3);background:var(--s3);transform:translateY(-2px)}
+.skcard .hd{display:flex;align-items:flex-start;gap:8px}
+.skcard .nm{
+  flex:1;min-width:0;
+  font-size:13px;font-weight:560;letter-spacing:.1px;line-height:1.4;
+  word-break:break-word;
+}
+.skcard .nm .u{color:var(--ink4);font-weight:400}
+.skcard .cnt{
+  flex-shrink:0;font-size:10.5px;color:var(--ink3);
+  font-variant-numeric:tabular-nums;
+  background:var(--s1);border:1px solid var(--line);border-radius:5px;
+  padding:1px 6px;line-height:1.5;
+  transition:color var(--dur),border-color var(--dur);
+}
+.skcard:hover .cnt{color:var(--ink2);border-color:var(--line2)}
+.skcard .ds{
+  font-size:11.5px;color:var(--ink3);line-height:1.65;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.skcard .ft{
+  display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:3px;
+}
+.skcard .ft .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);opacity:.8;flex-shrink:0}
+.skcard .ft .tx{font-size:10.5px;color:var(--ink4)}
+.skcard .ft .sp{flex:1}
+.skcard .act{opacity:0;transition:opacity var(--dur)}
+.skcard:hover .act{opacity:1}
+.skcard.warn .ft .dot{background:var(--warn)}
+.skcard.warn .ft .tx{color:var(--warn)}
+.skcard.err{border-color:rgba(255,107,107,.26)}
+.skcard.err .nm{color:var(--err)}
+.skcard.err .ft .dot{background:var(--err)}
+.skcard.err .ft .tx{color:var(--err)}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
@@ -610,12 +658,6 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
           <path d="M8 12.7v1.8"/></svg>
         <span class="lb">MCP</span><span class="cnt" id="c-mcp"></span>
       </div>
-      <div class="nav-i" data-p="plug">
-        <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 2l1.9 4 4.3.5-3.2 2.9.9 4.3L8 11.6 4.1 13.7l.9-4.3L1.8 6.5 6.1 6z"/></svg>
-        <span class="lb">插件</span><span class="cnt" id="c-plug"></span>
-      </div>
       <div class="nav-i" data-p="git">
         <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
              stroke-linecap="round" stroke-linejoin="round">
@@ -668,7 +710,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         <button id="v-agent" onclick="setSkillView('agent')">按 Agent 看</button>
       </div>
       <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="renderSkills()">
-      <span style="font-size:11.5px;color:var(--tx3)" id="skill-hint"></span>
+      <span style="font-size:11.5px;color:var(--ink3)" id="skill-hint"></span>
       <span class="sp"></span>
       <button class="ghost" onclick="askDistribute()">同步到全部 Agent</button>
       <button class="ghost" onclick="openScan()">扫描新 Skill</button>
@@ -680,9 +722,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
     <div id="mcp-body"></div>
   </div>
 
-  <div class="panel" id="p-plug">
-    <div id="plug-body"></div>
-  </div>
+    </div>
 
   <div class="panel" id="p-git">
     <div id="git-body"></div>
@@ -718,7 +758,7 @@ async function load(showToast){
 
 function render(){
   const st = S.stats;
-  $('#sub').innerHTML = `${st.agents} 个 agent · 中心库 <code style="color:var(--tx2)">${esc(S.central.dir)}</code> · ${esc(S.generated)}`;
+  $('#sub').innerHTML = `${st.agents} 个 agent · 中心库 <code style="color:var(--ink2)">${esc(S.central.dir)}</code> · ${esc(S.generated)}`;
 
   const stats = [
     {k:'中心库 Skill', v:st.central_skills, d:'可供挂载的源', c:''},
@@ -749,9 +789,8 @@ function render(){
   $('#c-diag').classList.toggle('al', probs > 0);
   $('#c-skills').textContent = S.mounts.length;
   $('#c-mcp').textContent = st.mcp_servers;
-  $('#c-plug').textContent = st.plugins;
 
-  renderDiagHero(); renderStar(); renderDiag(); renderSkills(); renderMcp(); renderPlugins(); renderGit();
+  renderDiagHero(); renderStar(); renderDiag(); renderSkills(); renderMcp(); renderGit();
 }
 
 /* ---------------- 诊断 ---------------- */
@@ -883,7 +922,7 @@ function renderStar(){
       tip.innerHTML = `
         <div class="tt">${esc(a.label)}
           ${a.enabled ? '' : '<span class="chip" style="font-size:9px;padding:0 5px">停用</span>'}</div>
-        <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen} · MCP <b>${a.mcp_count}</b> · 插件 <b>${a.plugin_count}</b></div>
+        <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen} · MCP <b>${a.mcp_count}</b></div>
         ${st}`;
       // 提示框贴近节点，但不超出容器
       const left = Math.min(Math.max(nd.x, 90), W - 90);
@@ -956,10 +995,10 @@ function renderDiag(){
   const notesHtml = (S.notes || []).length ? `<div class="sect" style="margin-top:28px">
     <div class="sect-h"><h2>架构说明</h2>
       <span class="hint">结构决定的，不是待修项</span></div>
-    ${S.notes.map(n => `<div class="issue" style="background:var(--card)">
-      <div class="dot" style="background:var(--tx3)"></div>
+    ${S.notes.map(n => `<div class="issue" style="background:var(--s2)">
+      <div class="dot" style="background:var(--ink3)"></div>
       <div class="body">
-        <div class="t" style="color:var(--tx2)">${esc(n.title)}</div>
+        <div class="t" style="color:var(--ink2)">${esc(n.title)}</div>
         <div class="d">${esc(n.detail)}</div>
         ${n.items && n.items.length ? `<div class="meta">${n.items.map(([k, v]) =>
           `<span class="chip">${esc(k)} ×${v}</span>`).join('')}</div>` : ''}
@@ -1024,7 +1063,7 @@ function mountCell(ms){
   ms.forEach(m => (by[m.kind] || by.link).push(m));
   if (by.link.length === ms.length){
     return `<span class="okdot" title="${ms.length} 个 agent 全部走链接"></span>
-      <span style="font-size:10px;color:var(--tx3);margin-left:6px">${ms.length}</span>`;
+      <span style="font-size:10px;color:var(--ink3);margin-left:6px">${ms.length}</span>`;
   }
   const out = [];
   if (by.link.length) out.push(`<span class="chip ok">${by.link.length} 链接</span>`);
@@ -1075,25 +1114,36 @@ function renderSkills(){
     out += `<div class="sect">
       <div class="sect-h"><h2>${c.title}</h2><span class="chip">${names.length}</span>
         <span class="hint">${c.hint}</span></div>
-      <div class="tbl-wrap"><table class="tbl tbl-compact"><thead><tr>
-        <th style="width:196px">Skill</th><th>说明</th><th style="width:156px">挂载</th>
-        <th style="width:56px"></th>
-      </tr></thead><tbody>
+      <div class="skgrid2">
       ${names.map(n => {
         const ms = byName[n];
         const inC = cen.includes(n);
         const d = DESC[n] || '';
-        return `<tr>
-          <td class="nm"${inC ? '' : ' style="color:var(--err)"'}>${esc(n)}</td>
-          <td class="ds" title="${esc(d)}">${d ? esc(d) : '<span style="color:var(--tx3)">—</span>'}</td>
-          <td>${mountCell(ms)}</td>
-          <td class="acts">
-            ${inC ? `<button class="sm ghost" style="white-space:nowrap"
+        const allLink = ms.every(m => m.kind === 'link');
+        const hasBroken = ms.some(m => m.kind === 'broken');
+        const hasCopy = ms.some(m => m.kind === 'copy');
+        const cls = !inC ? 'err' : (hasBroken || hasCopy) ? 'warn' : '';
+        const stTx = hasBroken ? `${ms.filter(m=>m.kind==='broken').length} 个死链`
+          : hasCopy ? `${ms.filter(m=>m.kind==='copy').length} 个实体副本`
+          : '全部走链接';
+        // 名字里 __ 之后的包名弱化显示，减少视觉噪音
+        const [base, pkg] = n.split('__');
+        const nmHtml = pkg ? `${esc(base)}<span class="u">__${esc(pkg)}</span>` : esc(base);
+        return `<div class="skcard ${cls}">
+          <div class="hd">
+            <div class="nm">${nmHtml}</div>
+            <span class="cnt" title="挂载到 ${ms.length} 个 agent">${ms.length}</span>
+          </div>
+          <div class="ds" title="${esc(d)}">${d ? esc(d) : '<span style="color:var(--ink4)">无说明</span>'}</div>
+          <div class="ft">
+            <span class="dot"></span><span class="tx">${stTx}</span>
+            <span class="sp"></span>
+            ${inC ? `<button class="sm ghost act"
               onclick='askRemoveSkill(${JSON.stringify(n).replace(/'/g,"&#39;")})'>移除</button>` : ''}
-          </td>
-        </tr>`;
+          </div>
+        </div>`;
       }).join('')}
-      </tbody></table></div>
+      </div>
     </div>`;
   });
 
@@ -1113,7 +1163,7 @@ function askRemoveSkill(name){
       原目录<b>不会直接删除</b>，而是移到回收区 <code id="trash-path"></code>，反悔可以搬回来。
       ${sz ? `<br>占用：${esc(sz)}` : ''}
     </div>
-    <div style="margin-top:12px;font-size:11.5px;color:var(--tx3)">
+    <div style="margin-top:12px;font-size:11.5px;color:var(--ink3)">
       移除后本地会自动提交一次；要同步到 GitHub 再去「备份」页点推送。
     </div>`,
     [{label:'取消', cls:'ghost', fn:closeModal},
@@ -1162,8 +1212,8 @@ function renderByAgent(){
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
         <button class="sm ghost" onclick="pickAll('${esc(a.id)}',true)">全选</button>
         <button class="sm ghost" onclick="pickAll('${esc(a.id)}',false)">全不选</button>
-        <span style="margin-left:auto;font-size:11px;color:var(--tx3)">
-          已选 <b style="color:var(--tx)" id="cnt-${esc(a.id)}">${haveSet.size}</b> / ${cenNames.length}
+        <span style="margin-left:auto;font-size:11px;color:var(--ink3)">
+          已选 <b style="color:var(--ink)" id="cnt-${esc(a.id)}">${haveSet.size}</b> / ${cenNames.length}
         </span>
       </div>
       <div class="skgrid" id="grid-${esc(a.id)}">
@@ -1180,7 +1230,7 @@ function renderByAgent(){
       ${ms.length
         ? `<div class="names">${chips}${all.length > 16
             ? `<span class="more" onclick="toggleEdit('${esc(a.id)}')">还有 ${all.length - 16} 个</span>` : ''}</div>`
-        : `<div style="font-size:11.5px;color:var(--tx3);margin-bottom:6px">没有挂载任何 skill</div>`}
+        : `<div style="font-size:11.5px;color:var(--ink3);margin-bottom:6px">没有挂载任何 skill</div>`}
       <div style="margin-top:9px;display:flex;justify-content:flex-end">
         <button class="sm ghost" onclick="toggleEdit('${esc(a.id)}')">编辑挂载</button>
       </div>`;
@@ -1201,7 +1251,7 @@ function renderByAgent(){
           ${all.length}${full ? '' : ' / ' + total}</span>
       </div>
       <div class="acard-b">${a.whole_link
-        ? `<div style="font-size:11px;color:var(--tx3)">整个 skills 目录直连中心库（等同于全选，不能逐个调整）</div>`
+        ? `<div style="font-size:11px;color:var(--ink3)">整个 skills 目录直连中心库（等同于全选，不能逐个调整）</div>`
         : body}</div>
     </div>`;
   };
@@ -1274,19 +1324,19 @@ function openScan(prefill){
       .map(a => a.skills_dir))].slice(0, 4);
 
   openModal('扫描 Skill', `
-    <div style="font-size:12px;color:var(--tx2);line-height:1.8;margin-bottom:13px">
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:13px">
       支持三种来源：<b>下载的 zip 包</b>、<b>解压出来的 skill 文件夹</b>、<b>某个 agent 的 skills 目录</b>。<br>
-      <span style="color:var(--tx3)">zip 会自动解压找 SKILL.md；从 agent 目录导入的，原位置会改回链接。</span>
+      <span style="color:var(--ink3)">zip 会自动解压找 SKILL.md；从 agent 目录导入的，原位置会改回链接。</span>
     </div>
     <div style="display:flex;gap:8px">
       <input id="scan-path" value="${esc(prefill || (guesses[0] || ''))}"
         placeholder="粘贴 zip 路径，或 skill 所在目录"
-        style="flex:1;background:var(--bg2);border:1px solid var(--bd2);border-radius:7px;
-        padding:8px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">
+        style="flex:1;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;
+        padding:8px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">
       <button class="primary" onclick="doScan()">扫描</button>
     </div>
     ${guesses.length ? `<div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap">
-      <span style="font-size:11px;color:var(--tx3);line-height:22px">常用位置:</span>
+      <span style="font-size:11px;color:var(--ink3);line-height:22px">常用位置:</span>
       ${guesses.map(g => `<span class="chip" style="cursor:pointer"
         onclick="document.getElementById('scan-path').value='${esc(g)}';doScan()">${esc(String(g).replace(/^[A-Za-z]:\\Users\\[^\\]+/i, '~'))}</span>`).join('')}
     </div>` : ''}
@@ -1297,7 +1347,7 @@ function openScan(prefill){
 async function doScan(){
   const p = ($('#scan-path').value || '').trim();
   if (!p) { toast('bad', '请填目录'); return; }
-  $('#scan-out').innerHTML = `<div style="font-size:12px;color:var(--tx3)">扫描中…</div>`;
+  $('#scan-out').innerHTML = `<div style="font-size:12px;color:var(--ink3)">扫描中…</div>`;
   try{
     const r = await fetch('/api/scan-path?depth=3&path=' + encodeURIComponent(p));
     const j = await r.json();
@@ -1323,22 +1373,22 @@ function renderScanOut(){
       ${news.length ? `<span class="chip bad">${news.length} 个不在中心库</span>` : ''}
       ${news.length ? `<button class="sm primary" style="margin-left:auto" onclick="importScan()">导入选中的</button>` : ''}
     </div>
-    <div style="max-height:40vh;overflow:auto;border:1px solid var(--bd);border-radius:9px">
+    <div style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:9px">
       <table class="tbl" style="border:none;border-radius:0"><thead><tr>
         <th style="width:34px"></th><th>Skill</th><th style="width:96px">状态</th>
         <th style="width:80px">大小</th><th style="width:110px">来源</th>
       </tr></thead><tbody>
       ${list.map((f, i) => `<tr>
         <td>${f.in_central
-          ? '<span style="color:var(--tx3);font-size:11px">-</span>'
+          ? '<span style="color:var(--ink3);font-size:11px">-</span>'
           : `<input type="checkbox" class="scan-cb" data-i="${i}" ${news.includes(f) ? 'checked' : ''}
               style="width:14px;height:14px;accent-color:var(--ac2)">`}</td>
         <td class="nm" style="font-size:11.5px">${esc(f.name)}</td>
         <td>${f.in_central
           ? '<span class="chip ok">已收录</span>'
           : '<span class="chip wn">新</span>'}</td>
-        <td style="color:var(--tx3);font-size:11px">${esc(f.size_text)}</td>
-        <td style="color:var(--tx3);font-size:11px">${f.agent ? esc(f.agent) : (f.from_zip ? '压缩包' : '外部目录')}</td>
+        <td style="color:var(--ink3);font-size:11px">${esc(f.size_text)}</td>
+        <td style="color:var(--ink3);font-size:11px">${f.agent ? esc(f.agent) : (f.from_zip ? '压缩包' : '外部目录')}</td>
       </tr>`).join('')}
       </tbody></table>
     </div>`;
@@ -1368,12 +1418,12 @@ function askDistribute(){
   const partial = (S.agents || []).filter(a => a.enabled && a.skill_count > 0 && a.skill_count < cen);
   const empty = (S.agents || []).filter(a => a.enabled && a.skill_count === 0 && a.skills_dir);
   openModal('同步到全部 Agent', `
-    <div style="font-size:12.5px;color:var(--tx2);line-height:1.8">
+    <div style="font-size:12.5px;color:var(--ink2);line-height:1.8">
       把中心库现有的 <b>${cen}</b> 个 skill 补齐到所有启用的 agent，缺哪个补哪个，已有的不动。
     </div>
     ${partial.length || empty.length ? `
       <div style="margin-top:12px;font-size:12px">
-        <div style="color:var(--tx3);margin-bottom:5px">以下 agent 有缺口：</div>
+        <div style="color:var(--ink3);margin-bottom:5px">以下 agent 有缺口：</div>
         <div class="names">
           ${partial.map(a => `<span class="chip wn">${esc(a.label)} ${a.skill_count}/${cen}</span>`).join('')}
           ${empty.map(a => `<span class="chip bad">${esc(a.label)} 0/${cen}</span>`).join('')}
@@ -1402,33 +1452,40 @@ function renderMcp(){
   const servers = Object.keys(S.mcp).sort();
   if (!servers.length){ $('#mcp-body').innerHTML = `<div class="empty">没有发现 MCP 配置</div>`; return; }
 
+  const enabledMap = {};
+  (S.agents || []).forEach(a => enabledMap[a.id] = a.enabled);
+
   const used = new Set();
   servers.forEach(s => Object.keys(S.mcp[s]).forEach(a => used.add(a)));
   const agents = [...used].sort();
 
   const summary = `<div class="sect">
     <div class="sect-h"><h2>配置矩阵</h2>
-      <span class="hint">行 = MCP server，列 = agent。点方框看具体配置，点「×」删除</span></div>
-    <div style="overflow:auto;border:1px solid var(--bd);border-radius:10px">
+      <span class="hint">行 = MCP server，列 = agent。绿色方框表示该 agent 已配置此项，点击查看详情</span></div>
+    <div style="overflow:auto;border:1px solid var(--line);border-radius:10px">
     <table class="tbl matrix" style="border:none;border-radius:0">
       <thead><tr><th style="text-align:left;min-width:150px">Server</th>
         ${agents.map(a => `<th class="colh" title="${esc(a)}">${esc(shortAgent(a))}</th>`).join('')}
-        <th style="width:112px">状态</th></tr></thead>
+        <th style="width:64px;text-align:center">部署</th></tr></thead>
       <tbody>
       ${servers.map(s => {
         const per = S.mcp[s];
         const n = Object.keys(per).length;
-        const fps = new Set(Object.values(per).map(e => e[0].fp));
-        const drift = n > 1 && fps.size > 1;
-        const dup = n > 1 && fps.size === 1;
+        // 只比较启用中的 agent —— 停用的不参与运行，配置不同也不该报警
+        const liveIds = Object.keys(per).filter(id => enabledMap[id] !== false);
+        const fps = new Set(liveIds.map(id => per[id][0].fp));
+        const drift = liveIds.length > 1 && fps.size > 1;
         return `<tr>
           <td class="rowh">${esc(s)}</td>
           ${agents.map(a => per[a]
             ? `<td class="mcell"><span class="mk y" onclick='showMcp("${esc(s)}","${esc(a)}")'>✓</span></td>`
             : `<td class="mcell"><span class="mk n">·</span></td>`).join('')}
-          <td>${drift ? '<span class="chip bad">配置不一致</span>'
-              : dup ? `<span class="chip wn">${n} 处重复</span>`
-              : '<span class="chip ok">唯一</span>'}</td>
+          <td style="text-align:center">${drift
+              ? `<span class="chip bad" style="cursor:pointer" onclick='openMcpDup(${JSON.stringify(s).replace(/'/g,"&#39;")})'>不一致</span>`
+              : `<span style="font-size:10.5px;color:var(--ink3);cursor:pointer;
+                  font-variant-numeric:tabular-nums"
+                  title="点击查看各 agent 的配置"
+                  onclick='openMcpDup(${JSON.stringify(s).replace(/'/g,"&#39;")})'>${n}</span>`}</td>
         </tr>`;
       }).join('')}
       </tbody></table></div>
@@ -1438,16 +1495,16 @@ function renderMcp(){
     const per = S.mcp[s];
     return `<div class="grp" onclick="this.classList.toggle('open')">
       <div class="grp-h"><span class="ar">▶</span>
-        <code style="color:var(--tx);font-size:12px">${esc(s)}</code>
+        <code style="color:var(--ink);font-size:12px">${esc(s)}</code>
         <span class="chip">${Object.keys(per).length} 处</span>
-        ${Object.keys(per).length > 1 ? '<span class="chip wn">重复配置</span>' : ''}
+        ${Object.keys(per).length > 1 ? '<span class="chip">多 agent</span>' : ''}
       </div>
       <div class="grp-b">${Object.entries(per).map(([a, e]) => {
         const c = e[0].cfg;
         const line = c.url ? c.url : [c.command, ...(c.args || [])].join(' ');
         return `<div style="display:flex;gap:9px;align-items:center;padding:5px 0;border-bottom:1px solid #1a1f28">
           <span class="chip" style="min-width:100px">${esc(a)}</span>
-          <code style="font-size:11px;color:var(--tx2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(line)}</code>
+          <code style="font-size:11px;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(line)}</code>
           <span class="chip">${esc(e[0].file)}</span>
           <button class="sm danger" onclick='event.stopPropagation();askRemove(${JSON.stringify(a)},"${esc(s)}")'>移除</button>
         </div>`;
@@ -1467,9 +1524,9 @@ function renderMcp(){
 function showMcp(server, agent){
   const e = S.mcp[server][agent][0];
   openModal(`${server} @ ${agent}`, `
-    <div style="margin-bottom:6px;font-size:11.5px;color:var(--tx3)">配置文件</div>
+    <div style="margin-bottom:6px;font-size:11.5px;color:var(--ink3)">配置文件</div>
     <pre>${esc(e.file)}</pre>
-    <div style="margin:14px 0 6px;font-size:11.5px;color:var(--tx3)">解析后的配置</div>
+    <div style="margin:14px 0 6px;font-size:11.5px;color:var(--ink3)">解析后的配置</div>
     <pre>${esc(JSON.stringify(e.cfg, null, 2))}</pre>
     <div class="warnbox" style="margin-top:14px">
       改配置会直接写入 agent 的配置文件，操作前会自动备份到 <code>backup/</code>。
@@ -1478,56 +1535,7 @@ function showMcp(server, agent){
      {label:'关闭', cls:'ghost', fn:closeModal}]);
 }
 
-/* ---------------- 插件 ---------------- */
-function renderPlugins(){
-  const byName = {};
-  Object.entries(S.plugins).forEach(([aid, list]) => {
-    list.forEach(p => {
-      byName[p.name] = byName[p.name] || {name:p.name, source:p.source, version:p.version, agents:[]};
-      byName[p.name].agents.push(aid);
-      if (p.version) byName[p.name].version = p.version;
-    });
-  });
-  const names = Object.keys(byName).sort();
-  const shared = names.filter(n => byName[n].agents.length > 1);
-  const single = names.filter(n => byName[n].agents.length === 1);
-
-  const row = n => {
-    const p = byName[n];
-    return `<tr>
-      <td class="nm">${esc(p.name)}</td>
-      <td>${p.source ? `<span class="chip">${esc(p.source)}</span>` : '<span class="chip">本地</span>'}</td>
-      <td style="color:var(--tx3);font-size:11.5px">${esc((p.version || '').slice(0, 26))}</td>
-      <td><div class="names" style="margin:0">${p.agents.map(a =>
-        `<span class="chip ${p.agents.length > 1 ? 'pu' : ''}">${esc(a)}</span>`).join('')}</div></td>
-    </tr>`;
-  };
-  const table = (list) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-    <th style="width:300px">插件</th><th style="width:130px">来源</th><th style="width:170px">版本</th><th>安装于</th>
-    </tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
-
-  let html = '';
-  if (shared.length) html += `<div class="sect">
-    <div class="sect-h"><h2>跨 agent 共用</h2><span class="chip">${shared.length}</span>
-      <span class="hint">同一插件装了多份，升级时容易版本不齐</span></div>${table(shared)}</div>`;
-  if (single.length) html += `<div class="sect">
-    <div class="sect-h"><h2>单 agent 独有</h2><span class="chip">${single.length}</span></div>
-    ${table(single)}</div>`;
-
-  $('#plug-body').innerHTML = html || `<div class="empty">没有发现插件</div>`;
-}
-
-/* ---------------- actions ---------------- */
-async function runAction(action, payload){
-  const r = await fetch('/api/action', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({action, payload})
-  });
-  const j = await r.json();
-  toast(j.ok ? 'ok' : 'bad', j.msg || (j.ok ? '完成' : '失败'));
-  await load();
-}
-
+/* ---------------- 修复 ---------------- */
 function askFix(fix, title){
   const names = {skill_link:'转为链接', skill_link_agent:'批量转为链接',
                  skill_adopt:'收编进中心库', skill_adopt_agent:'批量收编',
@@ -1557,14 +1565,92 @@ function askFix(fix, title){
   openModal('确认操作', `
     <div style="font-size:13px;margin-bottom:12px">${esc(title)}</div>
     ${box}
-    <div style="margin-top:14px;font-size:12px;color:var(--tx3)">操作：${names[fix.action] || fix.action}
-      <code style="color:var(--tx2);margin-left:6px">${esc(JSON.stringify(fix.payload))}</code></div>`,
+    <div style="margin-top:14px;font-size:12px;color:var(--ink3)">操作：${names[fix.action] || fix.action}
+      <code style="color:var(--ink2);margin-left:6px">${esc(JSON.stringify(fix.payload))}</code></div>`,
     [{label:'取消', cls:'ghost', fn:closeModal},
      {label: purge ? '确认清除' : '确认执行', cls: purge ? 'danger' : 'primary',
       fn:()=>{closeModal();runAction(fix.action, fix.payload);}}]);
 }
 
 let mcpSyncServer = null;
+
+
+/* MCP 重复配置明细：说清能不能合并，能清的给按钮 */
+function openMcpDup(server){
+  const per = S.mcp[server] || {};
+  const ids = Object.keys(per);
+  const enabled = {};
+  (S.agents || []).forEach(a => enabled[a.id] = a.enabled);
+
+  // 按配置指纹分组
+  const groups = {};
+  ids.forEach(id => {
+    const fp = per[id][0].fp;
+    (groups[fp] = groups[fp] || []).push(id);
+  });
+  const gkeys = Object.keys(groups);
+  const consistent = gkeys.length === 1;
+  const live = ids.filter(i => enabled[i]);
+  const dead = ids.filter(i => !enabled[i]);
+
+  const cfgLine = id => {
+    const c = per[id][0].cfg;
+    return c.url ? c.url : [c.command, ...(c.args || [])].join(' ');
+  };
+
+  const body = `
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:14px">
+      <code style="color:var(--ink)">${esc(server)}</code> 部署在 <b>${ids.length}</b> 个 agent 上。
+      ${consistent
+        ? `<span style="color:var(--ok)">${gkeys.length === 1 ? '内容完全一致' : ''}</span>`
+        : `<span style="color:var(--err)">分成了 ${gkeys.length} 种不同写法</span>`}
+    </div>
+
+    ${gkeys.map((fp, i) => `
+      <div style="margin-bottom:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:11px 13px">
+        <div style="font-size:10.5px;color:var(--ink3);margin-bottom:6px">
+          ${gkeys.length > 1 ? `写法 ${i + 1} · ${groups[fp].length} 个 agent` : `${groups[fp].length} 个 agent`}
+        </div>
+        <div class="names">
+          ${groups[fp].map(id => `<span class="chip ${enabled[id] ? 'ok' : ''}"
+            style="${enabled[id] ? '' : 'opacity:.5'}"
+            title="${enabled[id] ? '已启用' : '已停用'}">${esc(id)}${enabled[id] ? '' : ' · 停用'}</span>`).join('')}
+        </div>
+        <pre style="margin-top:8px;font-size:10.5px">${esc(cfgLine(groups[fp][0]))}</pre>
+      </div>`).join('')}
+
+    ${consistent ? `
+      <div class="warnbox" style="margin-top:12px">
+        <b>这些配置不需要合并。</b>每个 agent 是独立进程，只读自己目录下的配置，
+        没有全局注册表机制 —— 删掉任何一份，那个 agent 就用不了这个 server。<br>
+        属于正常的部署结构。
+        ${dead.length ? `<br><br>但其中有 <b>${dead.length}</b> 个 agent 已停用（${dead.map(esc).join('、')}），
+        它们不会运行，这部分配置是真冗余，可以清掉。` : ''}
+      </div>` : `
+      <div class="warnbox" style="margin-top:12px">
+        有 ${gkeys.length} 种不同写法，实际跑起来行为会不一致，属于最难排查的问题。
+        建议统一成多数派配置。
+      </div>`}
+  `;
+
+  const buttons = [{label: '关闭', cls: 'ghost', fn: closeModal}];
+  if (!consistent) {
+    buttons.push({label: '统一为多数派', cls: 'primary', fn: () => {
+      // 找出最大的组
+      const big = gkeys.sort((a, b) => groups[b].length - groups[a].length)[0];
+      const targets = ids.filter(id => per[id][0].fp !== big);
+      closeModal();
+      runAction('mcp_sync', {server, targets});
+    }});
+  }
+  if (dead.length) {
+    buttons.push({label: `清理 ${dead.length} 个停用项`, cls: consistent ? 'primary' : 'ghost', fn: () => {
+      closeModal();
+      runAction('mcp_dedup', {server});
+    }});
+  }
+  openModal(`${server} · 部署分布`, body, buttons);
+}
 
 function askMcpSync(server){
   mcpSyncServer = server;
@@ -1583,12 +1669,12 @@ function askMcpSync(server){
   }
 
   openModal(`把 ${server} 同步到其它 agent`, `
-    <div style="font-size:12px;color:var(--tx2);line-height:1.8;margin-bottom:12px">
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:12px">
       会把当前配置原样写入选中的 agent 的 <code>mcp.json</code>，写前自动备份。<br>
-      <span style="color:var(--tx3)">已经有这个 server 的 agent 不在列表里。</span>
+      <span style="color:var(--ink3)">已经有这个 server 的 agent 不在列表里。</span>
     </div>
     ${cand.length ? `
-      <div style="max-height:38vh;overflow:auto;border:1px solid var(--bd);border-radius:9px">
+      <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:9px">
         <table class="tbl" style="border:none;border-radius:0"><tbody>
         ${cand.map(a => `<tr class="msrow" data-id="${esc(a.id)}" style="cursor:pointer">
           <td style="width:34px"><input type="checkbox" class="ms-cb" data-id="${esc(a.id)}"
@@ -1671,18 +1757,18 @@ function renderGit(){
       <div class="sect-h"><h2>把中心库纳入 Git</h2>
         <span class="hint">之后 skill 的每次增删改都能回溯，同时备份到 GitHub</span></div>
       ${broken}
-      <div style="background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:20px 22px">
-        <div style="font-size:13px;line-height:1.9;color:var(--tx2)">
-          中心库当前目录：<code style="color:var(--tx)">${esc(G.repo)}</code><br>
+      <div style="background:var(--s2);border:1px solid var(--line);border-radius:11px;padding:20px 22px">
+        <div style="font-size:13px;line-height:1.9;color:var(--ink2)">
+          中心库当前目录：<code style="color:var(--ink)">${esc(G.repo)}</code><br>
           先在 GitHub 建一个<b>空仓库</b>（别勾 README / .gitignore），再把地址填进来。
         </div>
         <div style="display:flex;gap:9px;margin-top:16px;flex-wrap:wrap">
           <input id="git-remote" placeholder="https://github.com/用户名/仓库名.git"
-            style="flex:1;min-width:300px;background:var(--bg2);border:1px solid var(--bd2);
-            border-radius:7px;padding:8px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">
+            style="flex:1;min-width:300px;background:var(--bg2);border:1px solid var(--line2);
+            border-radius:7px;padding:8px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">
           <button class="primary" onclick="gitInit()">初始化并首次提交</button>
         </div>
-        <div style="margin-top:14px;font-size:11.5px;color:var(--tx3);line-height:1.8">
+        <div style="margin-top:14px;font-size:11.5px;color:var(--ink3);line-height:1.8">
           会自动写入 .gitignore，把模型权重、音视频、exe、node_modules 排除在外 ——
           这些东西有 200MB+，不该进仓库。
         </div>
@@ -1694,13 +1780,13 @@ function renderGit(){
   const pending = G.dirty.length + G.untracked.length + G.staged.length;
   const last = G.last
     ? `<code style="color:var(--ac)">${esc(G.last.hash)}</code>　${esc(G.last.msg)}
-       <span style="color:var(--tx3);font-size:11.5px">· ${esc(G.last.date)}</span>`
-    : '<span style="color:var(--tx3)">还没有提交记录</span>';
+       <span style="color:var(--ink3);font-size:11.5px">· ${esc(G.last.date)}</span>`
+    : '<span style="color:var(--ink3)">还没有提交记录</span>';
   const remoteShort = G.remote ? G.remote.replace(/^https?:\/\//, '').replace(/\.git$/, '') : '';
 
   const fileRow = (list, cls, label) => list.length ? `
     <div style="margin-top:10px">
-      <div style="font-size:11.5px;color:var(--tx3);margin-bottom:5px">${label} ${list.length} 个</div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-bottom:5px">${label} ${list.length} 个</div>
       <div class="names">${list.slice(0, 24).map(f =>
         `<span class="chip ${cls}" style="font-family:ui-monospace,Consolas,monospace">${esc(f)}</span>`).join('')}
         ${list.length > 24 ? `<span class="chip">+${list.length - 24}</span>` : ''}</div>
@@ -1711,15 +1797,15 @@ function renderGit(){
       <div class="sect-h"><h2>仓库状态</h2>
         ${pending ? `<span class="chip wn">${pending} 处改动待提交</span>` : '<span class="chip ok">工作区干净</span>'}
       </div>
-      <div style="background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:16px 20px">
+      <div style="background:var(--s2);border:1px solid var(--line);border-radius:11px;padding:16px 20px">
         <div style="display:grid;grid-template-columns:auto 1fr;gap:9px 22px;font-size:12.5px">
-          <div style="color:var(--tx3)">远程仓库</div>
+          <div style="color:var(--ink3)">远程仓库</div>
           <div>${G.remote
             ? `<code style="color:var(--ac)">${esc(remoteShort)}</code>`
             : '<span style="color:var(--warn)">未绑定（只在本机提交，不会上传）</span>'}</div>
-          <div style="color:var(--tx3)">分支 / 提交</div>
+          <div style="color:var(--ink3)">分支 / 提交</div>
           <div><code>${esc(G.branch || '-')}</code>　共 ${G.commit_count} 次提交</div>
-          <div style="color:var(--tx3)">最近一次</div>
+          <div style="color:var(--ink3)">最近一次</div>
           <div>${last}</div>
         </div>
         ${fileRow(G.staged, 'bl', '已暂存')}
@@ -1736,7 +1822,7 @@ function renderGit(){
         <button class="ghost" onclick="gitAction('git_pull',{},'拉取')">拉取远程</button>
         <button class="ghost" onclick="gitEditRemote()">改仓库地址</button>
       </div>
-      <div style="margin-top:12px;font-size:11.5px;color:var(--tx3);line-height:1.8">
+      <div style="margin-top:12px;font-size:11.5px;color:var(--ink3);line-height:1.8">
         提交只写到本地仓库，推送才会传到 GitHub。首次推送会弹出 GitHub 登录窗口。<br>
         .gitignore 已排除：模型权重、音视频、exe/dll、node_modules、<code>.skills-manager</code>
       </div>
@@ -1744,7 +1830,7 @@ function renderGit(){
 
     <div class="sect">
       <div class="sect-h"><h2>最近提交</h2></div>
-      <div id="git-log" style="font-size:12px;color:var(--tx3)">加载中…</div>
+      <div id="git-log" style="font-size:12px;color:var(--ink3)">加载中…</div>
     </div>`;
   loadGitLog();
 }
@@ -1762,7 +1848,7 @@ async function loadGitLog(){
     el.innerHTML = `<table class="tbl"><tbody>${j.commits.map(c => `<tr>
       <td style="width:90px"><code style="color:var(--ac)">${esc(c.hash)}</code></td>
       <td>${esc(c.msg)}</td>
-      <td style="width:150px;color:var(--tx3);font-size:11.5px">${esc(c.date)}</td>
+      <td style="width:150px;color:var(--ink3);font-size:11.5px">${esc(c.date)}</td>
     </tr>`).join('')}</tbody></table>`;
   }catch(e){}
 }
@@ -1782,12 +1868,12 @@ function gitInit(){
 
 function gitCommit(){
   openModal('提交改动', `
-    <div style="font-size:12.5px;color:var(--tx2);margin-bottom:12px">
+    <div style="font-size:12.5px;color:var(--ink2);margin-bottom:12px">
       把当前所有改动提交到本地仓库。
     </div>
     <input id="commit-msg" placeholder="提交说明（留空则用时间戳）"
-      style="width:100%;background:var(--bg2);border:1px solid var(--bd2);border-radius:7px;
-      padding:9px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">`,
+      style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;
+      padding:9px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">`,
     [{label:'取消', cls:'ghost', fn:closeModal},
      {label:'提交', cls:'primary', fn:()=>{
         const msg = ($('#commit-msg').value || '').trim();
@@ -1799,8 +1885,8 @@ function gitCommit(){
 function gitEditRemote(){
   openModal('修改仓库地址', `
     <input id="remote-new" value="${esc(G.remote || '')}" placeholder="https://github.com/用户名/仓库名.git"
-      style="width:100%;background:var(--bg2);border:1px solid var(--bd2);border-radius:7px;
-      padding:9px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">`,
+      style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;
+      padding:9px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">`,
     [{label:'取消', cls:'ghost', fn:closeModal},
      {label:'保存', cls:'primary', fn:()=>{
         const v = ($('#remote-new').value || '').trim();
@@ -1896,45 +1982,51 @@ function openAgents(){
               ${esc(a.label)}
               ${a.custom ? '<span class="chip" style="font-size:9px;padding:1px 5px">自定义</span>' : ''}
             </div>
-            <div style="font-size:11px;color:var(--tx3);font-family:ui-monospace,Consolas,monospace;margin-top:1px">
+            <div style="font-size:11px;color:var(--ink3);font-family:ui-monospace,Consolas,monospace;margin-top:1px">
               ${esc(a.root.replace(/^[A-Za-z]:\\Users\\[^\\]+/i, '~'))}</div>
           </div>
         </div>
       </td>
       <td style="width:66px;text-align:center">${a.skill_count
         ? `<span class="chip ${a.skill_count >= 60 ? 'ok' : 'wn'}">${a.skill_count}</span>`
-        : '<span style="color:var(--tx3)">-</span>'}</td>
-      <td style="width:56px;text-align:center">${a.mcp_count || '<span style="color:var(--tx3)">-</span>'}</td>
-      <td style="width:56px;text-align:center">${a.plugin_count || '<span style="color:var(--tx3)">-</span>'}</td>
+        : '<span style="color:var(--ink3)">-</span>'}</td>
+      <td style="width:56px;text-align:center">${a.mcp_count || '<span style="color:var(--ink3)">-</span>'}</td>
       <td style="width:56px;text-align:right">
-        ${a.custom ? `<button class="sm ghost" style="color:var(--tx3);white-space:nowrap"
+        ${a.custom ? `<button class="sm ghost" style="color:var(--ink3);white-space:nowrap"
           onclick='event.stopPropagation();removeAgent(${JSON.stringify(a.id)})'>移除</button>` : ''}
       </td>
     </tr>`;
 
   openModal(`检测到的 Agent（${list.length} 个，已启用 ${on} 个）`, `
-    <div style="font-size:12px;color:var(--tx2);line-height:1.8;margin-bottom:14px">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;
+      padding:10px 13px;background:var(--bg);border:1px dashed var(--line2);border-radius:9px">
+      <div style="flex:1">
+        <div style="font-size:12px;color:var(--ink)">装在其它位置的 agent？</div>
+        <div style="font-size:10.5px;color:var(--ink3);margin-top:1px">
+          自动探测只扫 <code>~</code> 下以 <code>.</code> 开头的目录，装在别处的需要手动登记</div>
+      </div>
+      <button class="sm" onclick="closeModal();openAgentAdd()">+ 添加</button>
+    </div>
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:14px">
       自动扫描 <code>~</code> 下的目录，凡是含有 <code>skills/</code>、MCP 配置或 <code>plugins/</code> 的，
       就认定为一个 agent。<br>
-      <span style="color:var(--tx3)">取消勾选后，该 agent 不再参与同步和诊断统计，但它的文件不会被动。</span>
+      <span style="color:var(--ink3)">取消勾选后，该 agent 不再参与同步和诊断统计，但它的文件不会被动。</span>
     </div>
-    <div style="max-height:52vh;overflow:auto;border:1px solid var(--bd);border-radius:10px">
+    <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px">
       <table class="tbl" style="border:none;border-radius:0">
         <thead><tr>
           <th style="width:34px"></th><th>Agent</th>
           <th style="width:66px;text-align:center">Skill</th>
           <th style="width:56px;text-align:center">MCP</th>
-          <th style="width:56px;text-align:center">插件</th>
-          <th style="width:56px"></th>
+                    <th style="width:56px"></th>
         </tr></thead>
         <tbody>${list.map(row).join('')}</tbody>
       </table>
     </div>
-    <div style="margin-top:12px;display:flex;gap:8px;font-size:11.5px;color:var(--tx3)">
+    <div style="margin-top:12px;display:flex;gap:8px;font-size:11.5px;color:var(--ink3)">
       <span>Skill 列显示已挂载数量，60 = 全量</span>
     </div>`,
     [
-      {label: '添加 Agent', cls: 'ghost', fn: openAgentAdd},
       {label: '全选', cls: 'ghost', fn: () => setAllAgents(true)},
       {label: '只留常用的', cls: 'ghost', fn: () => pickMainAgents()},
       {label: '保存', cls: 'primary', fn: saveAgents},
@@ -1951,23 +2043,23 @@ function openAgents(){
 
 function openAgentAdd(){
   openModal('添加 Agent', `
-    <div style="font-size:12px;color:var(--tx2);line-height:1.85;margin-bottom:14px">
+    <div style="font-size:12px;color:var(--ink2);line-height:1.85;margin-bottom:14px">
       自动探测只扫 <code>~</code> 下以 <code>.</code> 开头的目录。装在别处的 agent，
       填它的根目录就能纳入管理。
     </div>
     <div style="display:grid;gap:11px">
       <div>
-        <div style="font-size:11.5px;color:var(--tx3);margin-bottom:5px">名称</div>
+        <div style="font-size:11.5px;color:var(--ink3);margin-bottom:5px">名称</div>
         <input id="ag-label" placeholder="例如 My Agent"
-          style="width:100%;background:var(--bg2);border:1px solid var(--bd2);border-radius:7px;
-          padding:8px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">
+          style="width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;
+          padding:8px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">
       </div>
       <div>
-        <div style="font-size:11.5px;color:var(--tx3);margin-bottom:5px">根目录</div>
+        <div style="font-size:11.5px;color:var(--ink3);margin-bottom:5px">根目录</div>
         <div style="display:flex;gap:8px">
           <input id="ag-root" placeholder="D:\\my-agent 或 ~/.myagent"
-            style="flex:1;background:var(--bg2);border:1px solid var(--bd2);border-radius:7px;
-            padding:8px 12px;color:var(--tx);font:inherit;font-size:12.5px;outline:none">
+            style="flex:1;background:var(--bg2);border:1px solid var(--line2);border-radius:7px;
+            padding:8px 12px;color:var(--ink);font:inherit;font-size:12.5px;outline:none">
           <button class="ghost" onclick="probeAgent()">检测</button>
         </div>
       </div>
@@ -1983,7 +2075,7 @@ function openAgentAdd(){
 async function probeAgent(){
   const root = ($('#ag-root').value || '').trim();
   if (!root){ toast('bad', '先填目录'); return; }
-  $('#ag-probe').innerHTML = `<span style="font-size:11.5px;color:var(--tx3)">检测中…</span>`;
+  $('#ag-probe').innerHTML = `<span style="font-size:11.5px;color:var(--ink3)">检测中…</span>`;
   try{
     const r = await fetch('/api/action', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -1993,7 +2085,7 @@ async function probeAgent(){
     if (!j.ok){ $('#ag-probe').innerHTML = `<div class="warnbox">${esc(j.msg)}</div>`; return; }
     const d = JSON.parse(j.msg);
     $('#ag-probe').innerHTML = `
-      <div style="background:var(--card);border:1px solid var(--bd);border-radius:9px;
+      <div style="background:var(--s2);border:1px solid var(--line);border-radius:9px;
         padding:12px 14px;font-size:12px;line-height:2">
         <div>skills 目录：${d.skills_dir ? `<code>${esc(d.skills_dir)}</code>`
           : '<span style="color:var(--warn)">没找到（只能管理 MCP 配置）</span>'}</div>
@@ -2092,7 +2184,7 @@ function toast(kind, msg){
   tt = setTimeout(() => el.className = '', 3600);
 }
 
-const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', plug:'插件', git:'备份'};
+const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', git:'备份'};
 function switchPanel(id){
   document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('on', x.dataset.p === id));
   document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + id));
