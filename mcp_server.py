@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ToolHub MCP Server（零依赖，直接实现 MCP stdio 协议）
+Skill Manager MCP Server（零依赖，直接实现 MCP stdio 协议）
 
-把 ToolHub 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill / MCP / 插件。
-不需要 ToolHub 的 HTTP 服务在跑 —— 直接复用 hub.py 的函数。
+把 Skill Manager 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill / MCP / 插件。
+不需要 Skill Manager 的 HTTP 服务在跑 —— 直接复用 hub.py 的函数。
 
 配置示例（加到 agent 的 mcp 配置里）：
 {
   "mcpServers": {
-    "toolhub": {
+    "skill-manager": {
       "command": "python",
       "args": ["<本目录>/mcp_server.py"]
     }
@@ -32,11 +32,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hub  # noqa: E402
 
 PROTOCOL = "2024-11-05"
-SERVER_INFO = {"name": "toolhub", "version": "1.0.0"}
+SERVER_INFO = {"name": "skill-manager", "version": "1.0.0"}
 
 
 def log(msg):
-    sys.stderr.write(f"[toolhub-mcp] {msg}\n")
+    sys.stderr.write(f"[skill-manager-mcp] {msg}\n")
     sys.stderr.flush()
 
 
