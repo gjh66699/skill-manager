@@ -124,7 +124,10 @@ Destructive tools say so in their description. Deleting a skill **moves it to a 
 | `mcp-config.json` | Copilot |
 | `config.toml` | Codex — read-only, sync is skipped with a note |
 
-Agents are **auto-detected**: any `~/.<name>/` containing `skills/`, an MCP config, or `plugins/` counts. Use **Add Agent** for anything outside that pattern.
+Agents are **auto-detected** by inspecting file **contents** (not fixed filenames): any `.json` / `.jsonc` / `.toml` / `.yaml`
+containing `mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is recognized, plus a table of known
+non-standard locations (Claude Desktop, Windsurf, Cline, Roo, Kiro, Amp…). See [docs/MCP-SETUP.md](docs/MCP-SETUP.md)
+for the full list of 25+ agents. Use **Add Agent** for anything outside that coverage.
 
 ## Safety
 
@@ -227,6 +230,11 @@ python hub.py --port 8899 --central "D:\my-skills"
 
 重启 agent 后就能用自然语言管理。
 
+各家 agent 的配置**格式和字段名都不一样**，逐家的可复制片段见
+**[docs/MCP-SETUP.md](docs/MCP-SETUP.md)** —— 覆盖 25+ 个 agent，包括
+Zed 的 `context_servers`、OpenCode 的 `mcp` + 数组 command、Copilot 的 `type: local` + 必填 `tools`、
+Codex 的 TOML、Goose 的 YAML。
+
 ### 支持的 agent 配置格式
 
 | 配置 | agent |
@@ -237,7 +245,10 @@ python hub.py --port 8899 --central "D:\my-skills"
 | `mcp-config.json` | Copilot |
 | `config.toml` | Codex — 只读，同步会跳过并提示手改 |
 
-agent 是**自动探测**的：`~/.<名字>/` 里只要有 `skills/`、MCP 配置或 `plugins/` 就算一个。装在别处的用「添加 Agent」手动加。
+agent 是**自动探测**的，而且按**文件内容**判断（不依赖固定文件名）：任何 `.json` / `.jsonc` / `.toml` / `.yaml`
+里只要含 `mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` 就认。另外内置了一张
+非标准位置的对照表（Claude Desktop、Windsurf、Cline、Roo、Kiro、Amp…）。
+完整清单见 **[docs/MCP-SETUP.md](docs/MCP-SETUP.md)**（25+ 个 agent）。超出范围的用「添加 Agent」手动登记。
 
 ### 安全
 
