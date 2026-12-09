@@ -1064,8 +1064,9 @@ def act_mcp_dedup(payload):
     if not removed:
         return False, ("没有可清理的冗余配置。启用的 agent 各需一份 MCP 配置，"
                        "这是架构必然，无法合并")
-    log(f"mcp_dedup 清理 {len(removed)} 处: {','.join(removed[:8])}")
-    msg = f"已清理 {len(removed)} 处停用 agent 的配置"
+    total_cfgs = sum(r.count(",") + 1 for r in removed)
+    log(f"mcp_dedup 清理 {len(removed)} 个 agent / {total_cfgs} 条配置: {','.join(removed[:8])}")
+    msg = f"已清理 {len(removed)} 个停用 agent 的 {total_cfgs} 条配置"
     if kept:
         msg += f"；{len(kept)} 个失败"
     return True, msg
