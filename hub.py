@@ -1,0 +1,2093 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+ToolHub - 本机 AI 工具的 skills / MCP / plugins 统一管理器
+
+只做三件事：
+  1. 扫描：把散落在各 agent 目录下的 skills、MCP 配置、插件汇总成一张表
+  2. 诊断：找出实体副本、失效链接、配置漂移、重复下载风险
+  3. 修复：把副本改成链接、删掉多余配置、把配置同步过去（每步都先备份）
+
+启动:  python hub.py [--port 8899]
+"""
+import os
+import re
+import sys
+import json
+import shutil
+import subprocess
+import datetime
+import argparse
+import traceback
+import stat as statmod
+import time
+import threading
+from pathlib import Path
+
+HOME = Path.home()
+HUB_DIR = Path(__file__).resolve().parent
+BACKUP_DIR = HUB_DIR / "backup"
+LOG_DIR = HUB_DIR / "logs"
+UI_FILE = HUB_DIR / "ui" / "index.html"
+AGENTS_CFG = HUB_DIR / "agents.json"
+ICONS_DIR = HUB_DIR / "icons"
+
+REPARSE_JUNCTION = 0xA0000003
+REPARSE_SYMLINK = 0xA000000C
+FILE_ATTRIBUTE_REPARSE = 0x400
+
+# 已知 agent 的友好名（自动发现时用来美化显示）
+PRETTY = {
+    "workbuddy": "WorkBuddy", "codebuddy": "CodeBuddy", "codebuddycn": "CodeBuddy CN",
+    "codex": "Codex", "claude": "Claude Code", "cursor": "Cursor", "gemini": "Gemini CLI",
+    "qoder": "Qoder", "qoderwork": "Qoder Work", "qoder-cn": "Qoder CN",
+    "trae": "Trae", "trae-cn": "Trae CN", "qwen": "Qwen Code", "factory": "Factory Droid",
+    "stepcode": "StepCode", "copilot": "Copilot", "mavis": "Mavis", "junie": "Junie",
+    "zcode": "ZCode", "agents": ".agents 通用", "marvis": "Marvis", "opencli": "OpenCLI",
+    "catpaw": "CatPaw", "meituan-catpaw": "Meituan CatPaw", "mux": "Mux",
+}
+# 这些不是 agent，扫描时跳过
+SKIP_DIRS = {
+    "config", "cache", "local", "ssh", "gnupg", "vscode", "vscode-shared", "npm", "bun",
+    "cargo", "rustup", "conda", "anaconda", "m2", "gradle", "docker", "kube", "aws",
+    "azure", "pki", "thumbnails", "templates", "scripts", "recent", "sendto", "links",
+    "favorites", "printHood".lower(), "netHood".lower(), "matplotlib", "oracle_jre_usage",
+    "python_history", "lesshst", "bash_history", "gitconfig", "npmrc", "condarc",
+}
+
+
+# ---------------------------------------------------------------- 基础工具
+
+def now_iso():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _clean_link(t):
+    if not t:
+        return None
+    t = str(t)
+    if t.startswith("\\\\?\\"):
+        t = t[4:]
+    return t
+
+
+def link_kind(p: Path):
+    """
+    返回 (kind, target)
+      kind: junction / symlink / copy / broken / missing
+      broken = 是链接，但指向的目标已经不存在（最常见的坑）
+    """
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return "missing", None
+    tag = getattr(st, "st_reparse_tag", 0) or 0
+    attrs = getattr(st, "st_file_attributes", 0) or 0
+    is_reparse = bool(attrs & FILE_ATTRIBUTE_REPARSE) or tag in (REPARSE_JUNCTION, REPARSE_SYMLINK)
+    if not is_reparse:
+        return ("copy" if os.path.isdir(p) else "missing"), None
+
+    tgt = None
+    try:
+        tgt = _clean_link(os.readlink(str(p)))
+    except OSError:
+        pass
+    if tag == REPARSE_SYMLINK or p.is_symlink():
+        base = "symlink"
+    else:
+        base = "junction"
+
+    # 目标是否还活着
+    alive = False
+    if tgt:
+        try:
+            alive = os.path.isdir(tgt)
+        except OSError:
+            alive = False
+    return (base if alive else "broken"), tgt
+
+
+def dir_size(path: Path, cap=4000):
+    """粗略目录大小，最多数 cap 个文件，避免卡死"""
+    total, n = 0, 0
+    for root, dirs, files in os.walk(path, onerror=lambda e: None):
+        for f in files:
+            n += 1
+            if n > cap:
+                return total, True
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total, False
+
+
+def human(n):
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024:
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} TB"
+
+
+def which(exe):
+    return shutil.which(exe)
+
+
+# ---------------------------------------------------------------- 中心库
+
+_CENTRAL_OVERRIDE = None
+
+
+def set_central_dir(path):
+    """命令行 --central 或环境变量 TOOLHUB_CENTRAL 指定中心库位置"""
+    global _CENTRAL_OVERRIDE
+    _CENTRAL_OVERRIDE = Path(str(path)).expanduser() if path else None
+
+
+def central_skills_dir() -> Path:
+    """中心 skill 库。
+       优先级：--central 参数 > 环境变量 TOOLHUB_CENTRAL > ~/.agent-skills/skills > ~/.agent-skills
+    """
+    if _CENTRAL_OVERRIDE:
+        return Path(os.path.realpath(str(_CENTRAL_OVERRIDE)))
+    env = os.environ.get("TOOLHUB_CENTRAL")
+    if env:
+        return Path(os.path.realpath(str(Path(env).expanduser())))
+    base = HOME / ".agent-skills"
+    cand = base / "skills"
+    if cand.is_dir():
+        return Path(os.path.realpath(str(cand)))
+    return Path(os.path.realpath(str(base)))
+
+
+def _has_skill_md(d: Path) -> bool:
+    """目录里是否有 SKILL.md（大小写不敏感）"""
+    try:
+        for f in d.iterdir():
+            if f.is_file() and f.name.lower() == "skill.md":
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def find_skill_md(d: Path):
+    """返回目录里实际的 SKILL.md 路径（大小写不敏感），找不到返回 None"""
+    try:
+        for f in d.iterdir():
+            if f.is_file() and f.name.lower() == "skill.md":
+                return f
+    except OSError:
+        pass
+    return None
+
+
+def list_central():
+    d = central_skills_dir()
+    out = []
+    if not d.is_dir():
+        return out, d
+    for e in sorted(d.iterdir()):
+        if not e.is_dir() or e.name.startswith("."):
+            continue
+        md = find_skill_md(e)
+        desc = ""
+        if md is not None:
+            try:
+                raw = md.read_bytes()[:6000]
+                txt = ""
+                for enc in ("utf-8-sig", "utf-8", "gbk", "gb18030"):
+                    try:
+                        txt = raw.decode(enc)
+                        break
+                    except UnicodeDecodeError:
+                        continue
+                if not txt:
+                    txt = raw.decode("utf-8", "replace")
+                for line in txt.splitlines():
+                    s = line.strip()
+                    if s.startswith("description:"):
+                        desc = s.split(":", 1)[1].strip().strip('"\'')
+                        break
+                # YAML 多行写法：description: > 或 |
+                if desc in (">", "|", ">-", "|-", ">+", "|+", ""):
+                    lines = txt.splitlines()
+                    for i, line in enumerate(lines):
+                        if line.strip().startswith("description:"):
+                            v = line.split(":", 1)[1].strip()
+                            if v in (">", "|", ">-", "|-", ">+", "|+"):
+                                buf = []
+                                for nxt in lines[i + 1:]:
+                                    if not nxt.strip():
+                                        if buf:
+                                            break
+                                        continue
+                                    if not nxt.startswith((" ", "\t")):
+                                        break
+                                    buf.append(nxt.strip())
+                                if buf:
+                                    desc = " ".join(buf)
+                            break
+                if not desc or desc in (">", "|"):
+                    for line in txt.splitlines():
+                        s = line.strip()
+                        if s and not s.startswith(("#", "-", "*", "---", "name:", "```", "description")):
+                            desc = s[:120]
+                            break
+            except OSError:
+                pass
+        out.append({
+            "name": e.name,
+            "path": str(e),
+            "description": desc[:160],
+            "has_md": md.is_file(),
+        })
+    return out, d
+
+
+# ---------------------------------------------------------------- agent 发现
+
+def load_agents_cfg():
+    """{"enabled": ["workbuddy", ...]} ；enabled 为 None 表示全部启用"""
+    if AGENTS_CFG.is_file():
+        try:
+            d = json.loads(AGENTS_CFG.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+    return {"enabled": None}
+
+
+def save_agents_cfg(cfg):
+    AGENTS_CFG.parent.mkdir(parents=True, exist_ok=True)
+    AGENTS_CFG.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def is_enabled(aid, cfg):
+    en = cfg.get("enabled")
+    return True if en is None else (aid in en)
+
+
+def detect_mcp_files(root: Path):
+    """返回 [(路径, 格式)]，路径可能是相对 root 的，也可能是绝对路径"""
+    hits = []
+    for fn in ("mcp.json", ".mcp.json", "mcp_settings.json",
+               "claude_desktop_config.json", "mcp-config.json"):
+        if (root / fn).is_file():
+            hits.append((fn, "json"))
+
+    # Claude Code 的 MCP 配置在家目录根，不在 .claude/ 里面
+    if root.name == ".claude":
+        p = HOME / ".claude.json"
+        if p.is_file():
+            try:
+                d = json.loads(p.read_text(encoding="utf-8", errors="ignore"))
+                if isinstance(d, dict) and (d.get("mcpServers") or d.get("mcp")):
+                    hits.append((str(p), "json"))
+            except Exception:
+                pass
+
+    # 子目录形式的（如 ~/.junie/mcp/*.json）
+    sub = root / "mcp"
+    if sub.is_dir():
+        for p in sorted(sub.glob("*.json")):
+            hits.append((str(p), "json"))
+
+    cfg = root / "config.toml"
+    if cfg.is_file():
+        try:
+            txt = cfg.read_text(encoding="utf-8", errors="ignore")
+            if "mcp_servers" in txt:
+                hits.append(("config.toml", "toml"))
+        except OSError:
+            pass
+
+    st = root / "settings.json"
+    if st.is_file():
+        try:
+            d = json.loads(st.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(d, dict) and (d.get("mcpServers") or d.get("mcp")):
+                hits.append(("settings.json", "json"))
+        except Exception:
+            pass
+    return hits
+
+
+def mcp_file_path(root: str, fn: str) -> Path:
+    """把 detect_mcp_files 返回的路径解析成绝对路径（兼容绝对路径与相对路径）"""
+    p = Path(fn)
+    return p if p.is_absolute() else Path(root) / fn
+
+
+CUSTOM_AGENTS = HUB_DIR / "custom_agents.json"
+
+
+def load_custom_agents():
+    if CUSTOM_AGENTS.is_file():
+        try:
+            d = json.loads(CUSTOM_AGENTS.read_text(encoding="utf-8"))
+            return d if isinstance(d, list) else []
+        except Exception:
+            return []
+    return []
+
+
+def save_custom_agents(items):
+    CUSTOM_AGENTS.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _looks_like_skills_dir(p: Path):
+    """判断一个目录是不是 skill 容器：子目录里有 SKILL.md，或自己就有 SKILL.md"""
+    if _has_skill_md(p):
+        return False          # 这是单个 skill，不是容器
+    try:
+        for e in p.iterdir():
+            if e.is_dir() and not e.name.startswith(".") and _has_skill_md(e):
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def build_custom_agent(label, root_str, aid=None):
+    root = Path(str(root_str)).expanduser()
+    if not root.is_dir():
+        return None, f"目录不存在：{root}"
+    aid = aid or re.sub(r"[^\w\-]", "", label.lower().replace(" ", "-")) or "custom"
+    sd = None
+    if (root / "skills").is_dir():
+        sd = root / "skills"
+    elif _looks_like_skills_dir(root):
+        sd = root
+    return {
+        "id": aid,
+        "label": label,
+        "root": str(root),
+        "skills_dir": str(sd) if sd else None,
+        "mcp_files": detect_mcp_files(root),
+        "plugins_dir": str(root / "plugins") if (root / "plugins").is_dir() else None,
+    }, None
+
+
+def act_agent_add(payload):
+    label = (payload.get("label") or "").strip()
+    root = (payload.get("root") or "").strip()
+    if not label:
+        return False, "请填名称"
+    if not root:
+        return False, "请填目录路径"
+    item, err = build_custom_agent(label, root, payload.get("id"))
+    if err:
+        return False, err
+
+    items = load_custom_agents()
+    if any(x["id"] == item["id"] for x in items):
+        return False, f"已经有 id 为 {item['id']} 的自定义 agent，换个名字"
+    # 跟自动探测的重名则拒绝
+    for a in discover_agents():
+        if a["id"] == item["id"] and not a.get("custom"):
+            return False, f"{item['id']} 已被自动探测到，不需要手动加"
+
+    items.append(item)
+    save_custom_agents(items)
+    log(f"agent_add {item['id']} root={item['root']} skills={item['skills_dir']}")
+    msg = f"已添加 {label}"
+    msg += f"，skills 目录：{item['skills_dir']}" if item["skills_dir"] else "（没找到 skills 目录，只能管理 MCP 配置）"
+    return True, msg
+
+
+def act_agent_remove(payload):
+    aid = (payload.get("agent") or "").strip()
+    items = load_custom_agents()
+    kept = [x for x in items if x["id"] != aid]
+    if len(kept) == len(items):
+        return False, f"没有自定义 agent：{aid}"
+    save_custom_agents(kept)
+    log(f"agent_remove {aid}")
+    return True, f"已从列表移除 {aid}（只移除配置，磁盘上的文件没动）"
+
+
+def act_agent_probe(payload):
+    """探测一个目录，返回它像不像 agent 目录，供添加前预览"""
+    root = Path(str(payload.get("root") or "")).expanduser()
+    if not root.is_dir():
+        return False, f"目录不存在：{root}"
+    sd = root / "skills" if (root / "skills").is_dir() else (root if _looks_like_skills_dir(root) else None)
+    n_skill = 0
+    if sd:
+        try:
+            n_skill = sum(1 for e in sd.iterdir()
+                          if e.is_dir() and not e.name.startswith(".")
+                          and _has_skill_md(e))
+        except OSError:
+            pass
+    return True, json.dumps({
+        "ok": True, "root": str(root),
+        "skills_dir": str(sd) if sd else None,
+        "skill_count": n_skill,
+        "mcp_files": detect_mcp_files(root),
+        "has_plugins": (root / "plugins").is_dir(),
+    }, ensure_ascii=False)
+
+
+def discover_agents():
+    agents = []
+    try:
+        entries = sorted(HOME.iterdir())
+    except OSError:
+        return agents
+    for d in entries:
+        if not d.is_dir() or not d.name.startswith("."):
+            continue
+        key = d.name.lstrip(".")
+        if ".migrated-old" in d.name or d.name.endswith("-old"):
+            continue
+        if key in SKIP_DIRS or key.split(".")[0] in SKIP_DIRS:
+            continue
+        if key in ("agent-skills", "skills-manager"):
+            continue
+        skills_dir = d / "skills"
+        mcp_files = detect_mcp_files(d)
+        plugins_dir = d / "plugins"
+        has_plugins = plugins_dir.is_dir()
+        if not (skills_dir.is_dir() or mcp_files or has_plugins):
+            continue
+        agents.append({
+            "id": key,
+            "label": PRETTY.get(key, key),
+            "root": str(d),
+            "skills_dir": str(skills_dir) if skills_dir.is_dir() else None,
+            "mcp_files": mcp_files,
+            "plugins_dir": str(plugins_dir) if has_plugins else None,
+        })
+
+    # 追加手动添加的
+    seen = {a["id"] for a in agents}
+    for c in load_custom_agents():
+        if c.get("id") in seen:
+            continue
+        try:
+            item, err = build_custom_agent(c.get("label") or c["id"], c.get("root"), c.get("id"))
+        except Exception:
+            continue
+        if err or not item:
+            continue
+        item["custom"] = True
+        agents.append(item)
+        seen.add(item["id"])
+
+    agents.sort(key=lambda a: a["id"])
+    return agents
+
+
+# ---------------------------------------------------------------- MCP 读取
+
+def norm_server_cfg(cfg):
+    """把不同 agent 的 mcp 配置规范成统一结构，便于比对"""
+    if not isinstance(cfg, dict):
+        return {}
+    out = {}
+    cmd = cfg.get("command")
+    args = cfg.get("args") or cfg.get("arguments") or []
+    url = cfg.get("url") or cfg.get("endpoint") or cfg.get("serverUrl")
+    t = cfg.get("type") or cfg.get("transport")
+    if url:
+        out["type"] = t or "http"
+        out["url"] = url
+    elif cmd:
+        out["type"] = t or "stdio"
+        out["command"] = cmd
+        out["args"] = [str(a) for a in args] if isinstance(args, list) else [str(args)]
+    env = cfg.get("env") or cfg.get("envs") or cfg.get("environment")
+    if isinstance(env, dict) and env:
+        out["env"] = {k: ("***" if any(s in k.upper() for s in ("KEY", "TOKEN", "SECRET", "PASSWORD")) else str(v))
+                      for k, v in env.items()}
+    if cfg.get("disabled") is True or cfg.get("enabled") is False:
+        out["disabled"] = True
+    return out
+
+
+def cfg_fingerprint(ncfg):
+    """去掉 env 值、归一化路径写法后的指纹，判断两个配置是否真等价"""
+    c = dict(ncfg)
+    c.pop("env", None)
+    c.pop("disabled", None)
+    c.pop("type", None)
+    # 只按"怎么启动"判断，env / transport 写法差异不算漂移
+    if "url" in c:
+        c["kind"] = "remote"
+    elif "command" in c:
+        c["kind"] = "local"
+    for k in ("command", "url"):
+        if k in c:
+            v = str(c[k]).replace("\\\\", "/").replace("\\", "/")
+            if k == "command":
+                v = v.replace("//", "/")
+                # 不同 agent 用各自的 node 二进制，这属于环境适配而非配置漂移
+                if v.lower().endswith(".exe") or "/node" in v.lower():
+                    v = v.split("/")[-1]
+            c[k] = v.lower()
+    if "args" in c and isinstance(c["args"], list):
+        norm = []
+        for a in c["args"]:
+            a = str(a).replace("\\\\", "/").replace("\\", "/")
+            a = a.replace("//", "/")
+            # 内嵌 node 路径差异不影响语义，归一化
+            if a.lower().endswith(".exe") or "/node" in a.lower() or a.lower().endswith("cli.js"):
+                a = a.split("/")[-1]
+            norm.append(a)
+        c["args"] = norm
+    return json.dumps(c, sort_keys=True, ensure_ascii=False)
+
+
+def read_mcp(root: Path, fn: str, fmt: str):
+    """返回 {name: normalized_cfg}，失败返回 ({}, err)"""
+    p = mcp_file_path(str(root), fn)
+    try:
+        if fmt == "json":
+            d = json.loads(p.read_text(encoding="utf-8-sig", errors="ignore"))
+            if not isinstance(d, dict):
+                return {}, "格式不是对象"
+            raw = d.get("mcpServers") or d.get("mcp") or d.get("servers") or {}
+            if isinstance(raw, dict) and "servers" in raw and isinstance(raw["servers"], dict):
+                raw = raw["servers"]
+            if not isinstance(raw, dict):
+                return {}, "mcpServers 不是对象"
+            return {k: norm_server_cfg(v) for k, v in raw.items()
+                    if isinstance(v, dict) and norm_server_cfg(v)}, None
+        else:
+            import tomllib
+            d = tomllib.loads(p.read_text(encoding="utf-8", errors="ignore"))
+            raw = d.get("mcp_servers") or d.get("mcpServers") or {}
+            return {k: norm_server_cfg(v) for k, v in raw.items()
+                    if isinstance(v, dict) and norm_server_cfg(v)}, None
+    except Exception as e:
+        return {}, f"{type(e).__name__}: {e}"
+
+
+def read_plugins(agent):
+    """读插件清单"""
+    out = []
+    pd = agent.get("plugins_dir")
+    if not pd:
+        return out
+    p = Path(pd)
+    inst = p / "installed_plugins.json"
+    if inst.is_file():
+        try:
+            d = json.loads(inst.read_text(encoding="utf-8-sig", errors="ignore"))
+            pl = d.get("plugins") if isinstance(d, dict) else None
+            if isinstance(pl, dict):
+                for key, arr in pl.items():
+                    ver = ""
+                    if isinstance(arr, list) and arr:
+                        ver = arr[0].get("version", "") if isinstance(arr[0], dict) else ""
+                    out.append({"id": key, "name": key.split("@")[0], "source": key.split("@")[1] if "@" in key else "",
+                                "version": ver})
+                return out
+        except Exception:
+            pass
+    # 退化为目录列表
+    for e in sorted(p.iterdir()):
+        if e.is_dir() and e.name not in ("cache", "marketplaces", "data", "local"):
+            out.append({"id": e.name, "name": e.name, "source": "", "version": ""})
+    return out
+
+
+# ---------------------------------------------------------------- 扫描主流程
+
+def scan():
+    central, cdir = list_central()
+    central_names = {c["name"] for c in central}
+    agents = discover_agents()
+    acfg = load_agents_cfg()
+
+    mounts = []      # 所有 agent 侧的 skill 挂载
+    mcp_matrix = {}  # server -> {agent_id: [ {file, cfg} ]}
+    plugins = {}
+    agent_meta = []
+
+    for a in agents:
+        ainfo = dict(a, skill_count=0, link_count=0, copy_count=0, broken_count=0,
+                     mcp_count=0, plugin_count=0, issues=0,
+                     enabled=is_enabled(a["id"], acfg),
+                     icon=next((f.suffix.lstrip(".") for f in
+                                [ICONS_DIR / f"{a['id']}.{e}" for e in ("png", "svg", "ico", "jpg")]
+                                if f.is_file()), None))
+        # ---- skills
+        if a["skills_dir"]:
+            sd = Path(a["skills_dir"])
+            # 有些 agent 是「整个 skills 目录」直接指向中心库，比逐个挂载更彻底。
+            # 这种情况下面看到的每一项都是中心库的真实目录，不能算副本。
+            try:
+                whole_link = Path(os.path.realpath(str(sd))).resolve() == central_skills_dir().resolve()
+            except Exception:
+                whole_link = False
+            ainfo["whole_link"] = whole_link
+            try:
+                names = sorted(os.listdir(sd))
+            except OSError:
+                names = []
+            for nm in names:
+                if nm.startswith(".") or nm in ("cache", "node_modules"):
+                    continue
+                sp = sd / nm
+                kind, target = link_kind(sp)
+                if kind == "missing":
+                    continue
+                if kind == "copy" and not sp.is_dir():
+                    continue
+                is_broken = kind == "broken"
+                in_central = False
+                if target:
+                    try:
+                        in_central = Path(target).resolve().is_relative_to(central_skills_dir().resolve())
+                    except Exception:
+                        in_central = False
+                rec = {
+                    "agent": a["id"], "name": nm, "path": str(sp),
+                    "kind": "broken" if is_broken else ("link" if (kind in ("junction", "symlink") or whole_link) else "copy"),
+                    "link_type": ("dir-link" if whole_link and kind == "copy" else kind),
+                    "target": target or (str(sd) if whole_link else None),
+                    "in_central": True if whole_link else in_central,
+                    "in_library": nm in central_names,
+                }
+                if rec["kind"] == "broken":
+                    ainfo["broken_count"] += 1
+                elif rec["kind"] == "link":
+                    ainfo["link_count"] += 1
+                    ainfo["skill_count"] += 1
+                else:
+                    ainfo["copy_count"] += 1
+                    ainfo["skill_count"] += 1
+                    # 实体副本：算下大小
+                    sz, truncated = dir_size(sp)
+                    rec["size"] = sz
+                    rec["size_text"] = human(sz) + ("+" if truncated else "")
+                mounts.append(rec)
+        # ---- mcp
+        for fn, fmt in a["mcp_files"]:
+            root = Path(a["root"])
+            servers, err = read_mcp(root, fn, fmt)
+            if err:
+                ainfo.setdefault("errors", []).append(f"{fn}: {err}")
+                continue
+            ainfo["mcp_count"] += len(servers)
+            for sname, cfg in servers.items():
+                mcp_matrix.setdefault(sname, {}).setdefault(a["id"], []).append({
+                    "file": fn, "format": fmt, "cfg": cfg,
+                    "fp": cfg_fingerprint(cfg),
+                })
+        # ---- plugins
+        plist = read_plugins(a)
+        ainfo["plugin_count"] = len(plist)
+        if plist:
+            plugins[a["id"]] = plist
+        agent_meta.append(ainfo)
+
+    # ---- 诊断
+    issues = []
+
+    # 1) 实体副本 —— 按 agent 聚合，避免一个根因刷出上百条
+    copy_by_agent = {}
+    for m in mounts:
+        if m["kind"] == "copy":
+            copy_by_agent.setdefault(m["agent"], []).append(m)
+    for aid, ms in sorted(copy_by_agent.items()):
+        if not is_enabled(aid, acfg):
+            continue
+        lib = [m for m in ms if m["name"] in central_names]
+        local = [m for m in ms if m["name"] not in central_names]
+        label = PRETTY.get(aid, aid)
+        if lib:
+            total_b = sum(m.get("size", 0) for m in lib)
+            issues.append({
+                "id": f"copyagent::{aid}", "level": "warn", "kind": "skill-copy-agent",
+                "title": f"{label} 有 {len(lib)} 个 skill 存的是实体副本，占 {human(total_b)}",
+                "detail": ("中心库里都有同名源。副本不会跟随统一更新，改一份别处不变。"
+                           "全部转成链接后只维护中心库一份，还能把这块空间省出来。"),
+                "agent": aid, "names": sorted(m["name"] for m in lib),
+                "fix": {"action": "skill_link_agent", "payload": {"agent": aid}},
+                "fix_label": "全部转为链接",
+            })
+        if local:
+            total_b = sum(m.get("size", 0) for m in local)
+            issues.append({
+                "id": f"localagent::{aid}", "level": "warn", "kind": "skill-new",
+                "title": f"{label} 里有 {len(local)} 个 skill 不在中心库",
+                "detail": (f"这些是 agent 自己装进去的（占 {human(total_b)}），没归入统一管理，"
+                           "其它 agent 拿不到。收编后会移进中心库、原位置改回链接，内容不变。"),
+                "agent": aid, "names": sorted(m["name"] for m in local),
+                "fix": {"action": "skill_adopt_agent", "payload": {"agent": aid}},
+                "fix_label": "全部收编",
+            })
+
+    # 2) 死链 —— 聚合成一条，避免刷屏
+    broken = [m for m in mounts if m["kind"] == "broken" and is_enabled(m["agent"], acfg)]
+    if broken:
+        per_agent = {}
+        for m in broken:
+            per_agent.setdefault(m["agent"], []).append(m["name"])
+        missing_names = sorted({m["name"] for m in broken})
+        issues.append({
+            "id": "skill-broken::all", "level": "error", "kind": "skill-broken",
+            "title": f"{len(missing_names)} 个 skill 的源已丢失，波及 {len(per_agent)} 个 agent（{len(broken)} 个挂载点）",
+            "detail": (f"这些挂载点仍指向 {cdir} 下已不存在的目录。"
+                       "注意：链接本身没坏，源一旦补回来会自动恢复生效，所以不建议急着删。"),
+            "names": missing_names,
+            "agents": sorted(per_agent.keys()),
+            "per_agent": {k: len(v) for k, v in sorted(per_agent.items())},
+            "fix": {"action": "skill_purge_broken", "payload": {}},
+            "fix_label": "清除全部死链",
+        })
+
+    # 3) MCP 配置漂移（真正会导致行为不一致的，才报）
+    notes = []
+    dup_servers = {}
+    runner_servers = {}
+    for sname, per_agent_all in mcp_matrix.items():
+        per_agent = {k: v for k, v in per_agent_all.items() if is_enabled(k, acfg)}
+        if not per_agent:
+            continue
+        fps = {aid: entries[0]["fp"] for aid, entries in per_agent.items()}
+        uniq = set(fps.values())
+        n = len(per_agent)
+        if n > 1 and len(uniq) == 1:
+            dup_servers[sname] = n
+        elif n > 1 and len(uniq) > 1:
+            groups = {}
+            for aid, fp in fps.items():
+                groups.setdefault(fp, []).append(aid)
+            issues.append({
+                "id": f"mcp-drift::{sname}", "level": "error", "kind": "mcp-drift",
+                "title": f"{sname} 在各 agent 之间配置不一致",
+                "detail": "分成了 " + "、".join(f"{','.join(v)}" for v in groups.values()) +
+                          " 等不同写法，实际跑起来行为会不一样，属于最难排查的一类问题。",
+                "name": sname, "agents": sorted(per_agent.keys()),
+            })
+        for aid, entries in per_agent.items():
+            cfg = entries[0]["cfg"]
+            blob = " ".join([str(cfg.get("command", ""))] + [str(x) for x in cfg.get("args", [])])
+            if "npx" in blob or "uvx" in blob:
+                runner_servers.setdefault(sname, set()).add(aid)
+
+    # 这两类属于架构必然，不算待办：汇总成说明，不进诊断
+    if dup_servers:
+        total = sum(dup_servers.values())
+        notes.append({
+            "kind": "mcp-arch",
+            "title": f"{len(dup_servers)} 个 MCP server 在多个 agent 各存一份配置（共 {total} 份）",
+            "detail": ("每个 agent 是独立进程，只读自己目录下的配置，没有全局注册表，所以这一层无法合并。"
+                       "改动时记得同步所有副本 —— 面板 MCP 页的矩阵可以一眼看出哪几处要一起改。"),
+            "items": sorted(dup_servers.items(), key=lambda x: -x[1]),
+        })
+    if runner_servers:
+        notes.append({
+            "kind": "mcp-runner",
+            "title": f"{len(runner_servers)} 个 MCP server 通过 npx / uvx 启动",
+            "detail": ("包会命中本地缓存，不会重复下载；代价是每次启动多一层包解析，比直指 cli.js 慢一些。"
+                       "属于正常启动方式，不影响使用。"),
+            "items": [(k, len(v)) for k, v in sorted(runner_servers.items())],
+        })
+
+    order = {"error": 0, "warn": 1, "info": 2}
+    issues.sort(key=lambda x: (order.get(x["level"], 9), x["kind"], x["title"]))
+
+    # ---- 汇总统计
+    total_copy_bytes = sum(m.get("size", 0) for m in mounts if m["kind"] == "copy")
+    dup_mcp = 0
+    mcp_cfg_enabled = 0
+    for sname, per_agent in mcp_matrix.items():
+        act = [a for a in per_agent if is_enabled(a, acfg)]
+        mcp_cfg_enabled += len(act)
+        if len(act) > 1:
+            dup_mcp += len(act) - 1
+
+    all_plugin_ids = {}
+    for aid, plist in plugins.items():
+        for p in plist:
+            all_plugin_ids.setdefault(p["name"], []).append(aid)
+
+    return {
+        "generated": now_iso(),
+        "hub": {"dir": str(HUB_DIR), "backup": str(BACKUP_DIR), "logs": str(LOG_DIR)},
+        "central": {"dir": str(cdir), "count": len(central), "skills": central},
+        "agents": [{k: v for k, v in a.items()} for a in agent_meta],
+        "mounts": mounts,
+        "mcp": {k: {aid: v for aid, v in per.items()} for k, per in mcp_matrix.items()},
+        "plugins": plugins,
+        "issues": issues,
+        "notes": notes,
+        "stats": {
+            "central_skills": len(central),
+            "agents": len(agent_meta),
+            "agents_enabled": sum(1 for a in agent_meta if a["enabled"]),
+            "mounts": len(mounts),
+            "copies": sum(1 for m in mounts if m["kind"] == "copy"),
+            "broken": sum(1 for m in mounts if m["kind"] == "broken"),
+            "copy_bytes": total_copy_bytes,
+            "copy_bytes_text": human(total_copy_bytes),
+            "mcp_servers": len(mcp_matrix),
+            "mcp_configs": sum(len(v) for v in mcp_matrix.values()),
+            "mcp_configs_enabled": mcp_cfg_enabled,
+            "mcp_redundant": dup_mcp,
+            "plugins": len(all_plugin_ids),
+            "plugin_installs": sum(len(v) for v in plugins.values()),
+            "issues_error": sum(1 for i in issues if i["level"] == "error"),
+            "issues_warn": sum(1 for i in issues if i["level"] == "warn"),
+            "issues_info": sum(1 for i in issues if i["level"] == "info"),
+        },
+    }
+
+
+# ---------------------------------------------------------------- 操作
+
+def backup_path(p: Path):
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = BACKUP_DIR / ts / p.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if p.is_file():
+        shutil.copy2(p, dest)
+    return dest
+
+
+def log(line: str):
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    f = LOG_DIR / f"{datetime.date.today():%Y-%m}.log"
+    with f.open("a", encoding="utf-8") as fh:
+        fh.write(f"[{now_iso()}] {line}\n")
+
+
+def get_agent(aid):
+    for a in discover_agents():
+        if a["id"] == aid:
+            return a
+    raise ValueError(f"未识别到 agent: {aid}")
+
+
+def make_junction(link: Path, target: Path):
+    """用 mklink /J 建目录联接（不需要管理员）"""
+    if link.exists() or link.is_symlink():
+        raise ValueError(f"目标位置已存在: {link}")
+    if os.name == "nt":
+        r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                           capture_output=True)
+        if r.returncode != 0:
+            err = r.stderr.decode("gbk", "ignore") or r.stdout.decode("gbk", "ignore")
+            raise RuntimeError(f"mklink 失败: {err.strip()}")
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+def safe_remove_link(p: Path):
+    """只删链接本身，绝不动目标。悬空链接同样能删。"""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    tag = getattr(st, "st_reparse_tag", 0) or 0
+    attrs = getattr(st, "st_file_attributes", 0) or 0
+    try:
+        if tag == REPARSE_JUNCTION or (attrs & FILE_ATTRIBUTE_REPARSE and not p.is_symlink()):
+            os.rmdir(str(p))
+            return True
+        if tag == REPARSE_SYMLINK or p.is_symlink():
+            os.unlink(str(p))
+            return True
+    except OSError:
+        return False
+    return False
+
+
+def act_skill_link(payload):
+    aid, name = payload["agent"], payload["name"]
+    a = get_agent(aid)
+    src = Path(a["skills_dir"]) / name
+    target = central_skills_dir() / name
+    if not target.is_dir():
+        return False, f"中心库没有 {name}，无法转为链接"
+    kind, _ = link_kind(src)
+    if kind != "copy":
+        return False, f"{name} 已经是 {kind}，无需处理"
+    # 备份原副本
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    bak = BACKUP_DIR / ts / f"{aid}__{name}"
+    bak.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), str(bak))
+    try:
+        make_junction(src, target)
+    except Exception as e:
+        shutil.move(str(bak), str(src))
+        return False, f"创建链接失败，已回滚: {e}"
+    log(f"skill_link {aid}/{name} copy -> junction({target}); 原副本备份到 {bak}")
+    return True, f"{name} 已转为链接，原副本备份在 backup/{ts}/"
+
+
+def act_skill_unlink(payload):
+    aid, name = payload["agent"], payload["name"]
+    a = get_agent(aid)
+    p = Path(a["skills_dir"]) / name
+    if not p.exists() and not p.is_symlink():
+        return False, "路径不存在"
+    if not safe_remove_link(p):
+        return False, "这是实体目录，不是链接，为避免误删已拒绝"
+    log(f"skill_unlink {aid}/{name}")
+    return True, f"已清除 {aid}/{name} 的死链"
+
+
+def act_skill_mount(payload):
+    aid, name = payload["agent"], payload["name"]
+    a = get_agent(aid)
+    if not a["skills_dir"]:
+        return False, f"{aid} 没有 skills 目录"
+    target = central_skills_dir() / name
+    if not target.is_dir():
+        return False, f"中心库没有 {name}"
+    dest = Path(a["skills_dir"]) / name
+    if dest.exists() or dest.is_symlink():
+        return False, f"{dest} 已存在"
+    make_junction(dest, target)
+    log(f"skill_mount {aid}/{name} -> {target}")
+    return True, f"已把 {name} 挂到 {aid}"
+
+
+def act_skill_adopt(payload):
+    aid, name = payload["agent"], payload["name"]
+    a = get_agent(aid)
+    src = Path(a["skills_dir"]) / name
+    if not src.is_dir():
+        return False, "源目录不存在"
+    dst = central_skills_dir() / name
+    if dst.exists():
+        return False, f"中心库已有同名 {name}"
+    shutil.copytree(src, dst)
+    # 原位置改成链接
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    bak = BACKUP_DIR / ts / f"{aid}__{name}"
+    bak.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), str(bak))
+    try:
+        make_junction(src, dst)
+    except Exception as e:
+        shutil.move(str(bak), str(src))
+        shutil.rmtree(dst, ignore_errors=True)
+        return False, f"创建链接失败，已回滚: {e}"
+    log(f"skill_adopt {name}: {aid} -> central; 备份 {bak}")
+    return True, f"{name} 已收编进中心库并改回链接"
+
+
+def remove_mcp_from_json(path: Path, server: str):
+    raw = path.read_text(encoding="utf-8-sig")
+    d = json.loads(raw)
+    removed = False
+    for key in ("mcpServers", "mcp", "servers"):
+        if isinstance(d.get(key), dict) and server in d[key]:
+            del d[key][server]
+            removed = True
+    if not removed:
+        return False
+    indent = 2
+    path.write_text(json.dumps(d, ensure_ascii=False, indent=indent) + "\n", encoding="utf-8")
+    return True
+
+
+def remove_mcp_from_toml(path: Path, server: str):
+    """文本级删除 [mcp_servers.NAME*] 段，保留其余内容"""
+    lines = path.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
+    out, skipping, hit = [], False, False
+    hdr = re_compile(r"^\s*\[\s*mcp_servers\s*\.\s*[\"']?([A-Za-z0-9_\-]+)[\"']?(\.[^\]]*)?\s*\]\s*$")
+    for ln in lines:
+        m = hdr.match(ln)
+        if m:
+            skipping = (m.group(1) == server)
+            if skipping:
+                hit = True
+                continue
+        else:
+            if skipping and ln.lstrip().startswith("["):
+                skipping = False
+        if not skipping:
+            out.append(ln)
+    if not hit:
+        return False
+    path.write_text("".join(out), encoding="utf-8")
+    return True
+
+
+def re_compile(pattern):
+    import re
+    return re.compile(pattern)
+
+
+def act_mcp_remove(payload):
+    aid, server = payload["agent"], payload["server"]
+    a = get_agent(aid)
+    done, detail = False, []
+    for fn, fmt in a["mcp_files"]:
+        p = mcp_file_path(a["root"], fn)
+        backup_path(p)
+        try:
+            if fmt == "json":
+                ok = remove_mcp_from_json(p, server)
+            else:
+                ok = remove_mcp_from_toml(p, server)
+        except Exception as e:
+            detail.append(f"{fn}: {e}")
+            continue
+        if ok:
+            done = True
+            detail.append(f"{fn}: 已删除")
+    if not done:
+        return False, "没找到该 server 的配置" + ("；" + "；".join(detail) if detail else "")
+    log(f"mcp_remove {server} @ {aid}")
+    return True, f"已从 {aid} 移除 {server}（原文件已备份）"
+
+
+def act_mcp_sync(payload):
+    """把某 server 的配置复制到其它 agent。
+       只处理 JSON 配置；TOML（Codex 等）会跳过并明确告知。"""
+    server = payload["server"]
+    targets = payload.get("targets") or []
+    state = scan()
+    per = state["mcp"].get(server) or {}
+    if not per:
+        return False, f"没有找到 {server} 的配置"
+    src_agent = max(per.keys(), key=lambda a: len(per[a]))
+    src_cfg = per[src_agent][0]["cfg"]
+    raw = {k: v for k, v in src_cfg.items() if k in ("command", "args", "url", "type", "env")}
+
+    added, had, toml_only, failed = [], [], [], []
+    for aid in targets:
+        a = get_agent(aid)
+        jf = next(((fn, fmt) for fn, fmt in a["mcp_files"] if fmt == "json"), None)
+        if not jf:
+            toml_only.append(aid)
+            continue
+        p = mcp_file_path(a["root"], jf[0])
+        backup_path(p)
+        try:
+            d = json.loads(p.read_text(encoding="utf-8-sig"))
+            key = "mcpServers" if "mcpServers" in d else ("mcp" if "mcp" in d else "mcpServers")
+            d.setdefault(key, {})
+            if server in d[key]:
+                had.append(aid)
+                continue
+            d[key][server] = raw
+            text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
+            # 写前先验证能被解析，避免把配置写坏
+            json.loads(text)
+            p.write_text(text, encoding="utf-8")
+            added.append(aid)
+        except Exception as e:
+            failed.append(f"{aid}: {e}")
+
+    if not added:
+        parts = []
+        if had:
+            parts.append(f"{len(had)} 个已经有这个配置")
+        if toml_only:
+            parts.append(f"{len(toml_only)} 个是 TOML 配置（{', '.join(toml_only)}），需手动改")
+        if failed:
+            parts.append(f"{len(failed)} 个失败（{failed[0]}）")
+        return False, "没有写入：" + ("；".join(parts) if parts else "无有效目标")
+
+    log(f"mcp_sync {server} -> {','.join(added)}")
+    msg = f"{server} 已同步到 {', '.join(added)}"
+    if had:
+        msg += f"；{len(had)} 个已有，跳过"
+    if toml_only:
+        msg += f"；{len(toml_only)} 个 TOML 配置需手动改（{', '.join(toml_only)}）"
+    if failed:
+        msg += f"；{len(failed)} 个失败"
+    return True, msg
+
+
+def _is_whole_linked(sd: Path) -> bool:
+    """skills 目录本身是否就是中心库的链接。
+       这种情况绝对不能逐个搬动里面的项——那等于直接搬中心库本体。"""
+    try:
+        return Path(os.path.realpath(str(sd))).resolve() == central_skills_dir().resolve()
+    except Exception:
+        return False
+
+
+def _bulk_link(aid, only_lib=True):
+    """把某 agent 下中心库有源的实体副本批量转成链接"""
+    a = get_agent(aid)
+    if not a["skills_dir"]:
+        return [], [], 0, "该 agent 没有 skills 目录"
+    sd = Path(a["skills_dir"])
+    if _is_whole_linked(sd):
+        return [], [], 0, f"{aid} 的 skills 目录已整体指向中心库，无需处理"
+    cen = central_skills_dir()
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    done, fail, skip = [], [], 0
+    for e in sorted(os.listdir(sd)):
+        if e.startswith(".") or e in ("cache", "node_modules"):
+            continue
+        sp = sd / e
+        kind, _ = link_kind(sp)
+        if kind != "copy":
+            continue
+        tgt = cen / e
+        if not tgt.is_dir():
+            skip += 1
+            continue
+        bak = BACKUP_DIR / ts / f"{aid}__{e}"
+        try:
+            bak.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(sp), str(bak))
+            try:
+                make_junction(sp, tgt)
+                done.append(e)
+            except Exception as ex:
+                shutil.move(str(bak), str(sp))
+                fail.append(f"{e}: {ex}")
+        except Exception as ex:
+            fail.append(f"{e}: {ex}")
+    return done, fail, skip, None
+
+
+def act_skill_link_agent(payload):
+    aid = payload["agent"]
+    done, fail, skip, err = _bulk_link(aid)
+    if err:
+        return False, err
+    log(f"skill_link_agent {aid}: 转链 {len(done)} 个，跳过 {skip}，失败 {len(fail)}")
+    msg = f"{aid}: {len(done)} 个副本已转为链接"
+    if skip:
+        msg += f"，{skip} 个中心库无源已跳过"
+    if fail:
+        msg += f"，{len(fail)} 个失败（{fail[0]}）"
+    return len(done) > 0, msg
+
+
+TMP_DIR = HUB_DIR / "tmp"
+
+
+def _safe_extract_zip(zip_path: Path, dest: Path):
+    """解压 zip，挡掉路径穿越，返回解压出的条目数"""
+    import zipfile
+    dest.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with zipfile.ZipFile(zip_path) as z:
+        for m in z.infolist():
+            try:
+                target = (dest / m.filename).resolve()
+            except Exception:
+                continue
+            if not str(target).startswith(str(dest.resolve())):
+                continue
+            if m.is_dir():
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(m) as src, open(target, "wb") as out:
+                shutil.copyfileobj(src, out)
+            n += 1
+    return n
+
+
+def scan_skills_under(root, max_depth=3, limit=300):
+    """扫描任意目录（或 zip 包），找出所有含 SKILL.md 的目录，标注是否已在中心库。"""
+    try:
+        root = Path(str(root)).expanduser()
+    except Exception:
+        return None, "路径格式不对"
+
+    tmp_root = None
+    if root.is_file() and root.suffix.lower() == ".zip":
+        tmp_root = TMP_DIR / f"zip-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+        try:
+            cnt = _safe_extract_zip(root, tmp_root)
+            if cnt == 0:
+                return None, "压缩包里没有文件"
+        except Exception as e:
+            return None, f"解压失败：{e}"
+        scan_root = tmp_root
+    elif root.is_dir():
+        scan_root = root
+    else:
+        return None, f"路径不存在：{root}"
+
+    cen = central_skills_dir()
+    try:
+        cen_names = {e for e in os.listdir(cen)
+                     if (cen / e).is_dir() and not e.startswith(".")}
+    except OSError:
+        cen_names = set()
+
+    agent_dirs = {}
+    for a in discover_agents():
+        if a["skills_dir"]:
+            try:
+                agent_dirs[str(Path(a["skills_dir"]).resolve()).lower()] = a["id"]
+            except OSError:
+                pass
+
+    found = []
+    base_depth = len(Path(os.path.abspath(scan_root)).parts)
+    skip = {"node_modules", ".git", "__pycache__", "dist", "build", ".venv", "venv", ".cache"}
+    for dirpath, dirnames, filenames in os.walk(scan_root, onerror=lambda e: None):
+        cur = Path(dirpath)
+        if len(cur.parts) - base_depth > max_depth:
+            dirnames[:] = []
+            continue
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        # 大小写不敏感，兼容 skill.md / Skill.md
+        if any(f.lower() == "skill.md" for f in filenames):
+            name = cur.name
+            try:
+                files = [f for f in cur.rglob("*") if f.is_file()]
+                size = sum(f.stat().st_size for f in files)
+            except OSError:
+                files, size = [], 0
+            try:
+                parent_key = str(cur.parent.resolve()).lower()
+            except OSError:
+                parent_key = ""
+            found.append({
+                "name": name,
+                "path": str(cur),
+                "in_central": name in cen_names,
+                "files": len(files),
+                "size": size,
+                "size_text": human(size),
+                "agent": agent_dirs.get(parent_key),
+                "from_zip": bool(tmp_root),
+            })
+            dirnames[:] = []
+        if len(found) >= limit:
+            break
+    return found, None
+
+
+def cleanup_tmp(max_age_hours=6):
+    """清理扫描 zip 时留下的临时目录"""
+    if not TMP_DIR.is_dir():
+        return
+    cutoff = datetime.datetime.now().timestamp() - max_age_hours * 3600
+    for p in TMP_DIR.iterdir():
+        try:
+            if p.stat().st_mtime < cutoff:
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    p.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def act_skill_import(payload):
+    """把扫描到的 skill 导入中心库。
+       - 源在 agent 的 skills 目录里：导入后原位置改链接
+       - 源是 zip 解压出的临时目录：导入后清掉临时目录"""
+    items = payload.get("items") or []
+    cen = central_skills_dir()
+    done, skip, fail = [], [], []
+    tmps = set()
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    for it in items:
+        name = (it.get("name") or "").strip()
+        src = Path(it.get("path") or "")
+        if not name or not src.is_dir():
+            fail.append(f"{name or '?'}: 源目录不存在")
+            continue
+        dst = cen / name
+        if dst.exists():
+            skip.append(name)
+            continue
+        try:
+            shutil.copytree(src, dst)
+        except Exception as e:
+            fail.append(f"{name}: 复制失败 {e}")
+            continue
+        if it.get("agent"):
+            bak = BACKUP_DIR / ts / f"{it['agent']}__{name}"
+            try:
+                bak.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(bak))
+                make_junction(src, dst)
+            except Exception as e:
+                shutil.rmtree(dst, ignore_errors=True)
+                if bak.exists():
+                    shutil.move(str(bak), str(src))
+                fail.append(f"{name}: 改链接失败已回滚 {e}")
+                continue
+        else:
+            try:
+                if str(src).startswith(str(TMP_DIR)):
+                    for p in src.parents:
+                        if p.parent == TMP_DIR:
+                            tmps.add(p)
+                            break
+            except Exception:
+                pass
+        done.append(name)
+
+    for t in tmps:
+        shutil.rmtree(t, ignore_errors=True)
+
+    log(f"skill_import 导入 {len(done)} 个: {','.join(done[:10])}")
+    msg = f"导入 {len(done)} 个 skill 到中心库"
+    if skip:
+        msg += f"；{len(skip)} 个已存在跳过"
+    if fail:
+        msg += f"；{len(fail)} 个失败（{fail[0]}）"
+    return len(done) > 0, msg
+
+
+def act_skill_distribute(payload):
+    """把中心库里所有 skill 补齐到所有启用的 agent（缺哪个补哪个）。"""
+    cen = central_skills_dir()
+    try:
+        names = sorted(e for e in os.listdir(cen)
+                       if (cen / e).is_dir() and not e.startswith("."))
+    except OSError:
+        return False, "读不到中心库"
+    acfg = load_agents_cfg()
+    total, touched, fail = 0, [], []
+    for a in discover_agents():
+        if not is_enabled(a["id"], acfg):
+            continue
+        sd = a["skills_dir"]
+        if not sd:
+            continue
+        p = Path(sd)
+        if _is_whole_linked(p):
+            continue
+        added = 0
+        for n in names:
+            dst = p / n
+            if os.path.lexists(dst):
+                continue
+            try:
+                make_junction(dst, cen / n)
+                added += 1
+            except Exception as e:
+                fail.append(f"{a['id']}/{n}: {e}")
+        if added:
+            touched.append(f"{a['id']}(+{added})")
+        total += added
+    log(f"skill_distribute 补 {total} 个挂载点: {','.join(touched[:8])}")
+    if total == 0:
+        return False, "所有启用的 agent 都已经是全量，无需补齐"
+    msg = f"补齐 {total} 个挂载点"
+    if touched:
+        msg += "：" + "、".join(touched[:6])
+    if fail:
+        msg += f"；{len(fail)} 个失败"
+    return True, msg
+
+
+def act_skill_adopt_agent(payload):
+    aid = payload["agent"]
+    a = get_agent(aid)
+    sd = Path(a["skills_dir"])
+    if _is_whole_linked(sd):
+        return False, f"{aid} 的 skills 目录已整体指向中心库，无需收编"
+    cen = central_skills_dir()
+    done, fail = [], []
+    for e in sorted(os.listdir(sd)):
+        if e.startswith("."):
+            continue
+        sp = sd / e
+        kind, _ = link_kind(sp)
+        if kind != "copy":
+            continue
+        if (cen / e).exists():
+            continue
+        try:
+            shutil.copytree(sp, cen / e)
+            ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            bak = BACKUP_DIR / ts / f"{aid}__{e}"
+            bak.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(sp), str(bak))
+            try:
+                make_junction(sp, cen / e)
+            except Exception:
+                shutil.move(str(bak), str(sp))
+                shutil.rmtree(cen / e, ignore_errors=True)
+                raise
+            done.append(e)
+        except Exception as ex:
+            fail.append(f"{e}: {ex}")
+    log(f"skill_adopt_agent {aid}: 收编 {len(done)} 个，失败 {len(fail)}")
+    msg = f"{aid}: {len(done)} 个 skill 已收编进中心库"
+    if fail:
+        msg += f"，{len(fail)} 个失败（{fail[0]}）"
+    return len(done) > 0, msg
+
+
+def act_skill_set_agent(payload):
+    """设置某个 agent 应该挂载哪几个 skill：缺的补链接，多的删链接。
+       只处理链接，实体目录不碰。"""
+    aid = payload.get("agent")
+    want = payload.get("names")
+    if not isinstance(want, list):
+        return False, "参数格式不对"
+    a = get_agent(aid)
+    if not a["skills_dir"]:
+        return False, f"{aid} 没有 skills 目录"
+    sd = Path(a["skills_dir"])
+    if _is_whole_linked(sd):
+        return False, f"{aid} 的 skills 目录整体指向中心库，不支持逐个调整（相当于全选）"
+    cen = central_skills_dir()
+    want = {str(x) for x in want}
+
+    have = {}
+    for e in os.listdir(sd):
+        if e.startswith("."):
+            continue
+        k, _ = link_kind(sd / e)
+        if k in ("junction", "symlink", "copy", "broken"):
+            have[e] = k
+
+    added, removed, skipped, fail = [], [], [], []
+    for n in sorted(want):
+        if n in have:
+            continue
+        if not (cen / n).is_dir():
+            fail.append(f"{n}: 中心库没有")
+            continue
+        try:
+            make_junction(sd / n, cen / n)
+            added.append(n)
+        except Exception as e:
+            fail.append(f"{n}: {e}")
+
+    for n in sorted(set(have) - want):
+        if have[n] == "copy":
+            skipped.append(n)
+            continue
+        if safe_remove_link(sd / n):
+            removed.append(n)
+        else:
+            fail.append(f"{n}: 删除链接失败")
+
+    log(f"skill_set_agent {aid}: +{len(added)} -{len(removed)} skip={len(skipped)}")
+    parts = []
+    if added:
+        parts.append(f"新增 {len(added)}")
+    if removed:
+        parts.append(f"移除 {len(removed)}")
+    if skipped:
+        parts.append(f"{len(skipped)} 个实体目录未动")
+    if fail:
+        parts.append(f"{len(fail)} 个失败（{fail[0]}）")
+    return True, f"{aid}：" + ("，".join(parts) if parts else "没有变化")
+
+
+def act_skill_remove(payload):
+    """从中心库移除一个 skill：移到回收区（同盘瞬时），并清理所有 agent 的挂载链接。
+       不直接删除，留后悔药。"""
+    name = (payload.get("name") or "").strip()
+    if not name or "/" in name or "\\" in name:
+        return False, "skill 名字不合法"
+    cen = central_skills_dir()
+    src = cen / name
+    if not src.is_dir():
+        return False, f"中心库里没有 {name}"
+
+    try:
+        size = sum(f.stat().st_size for f in src.rglob("*") if f.is_file())
+    except OSError:
+        size = 0
+
+    ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    trash = cen.parent.parent.parent / "_trash" / f"{name}-{ts}"
+    try:
+        trash.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(trash))
+    except Exception as e:
+        return False, f"移动失败：{e}"
+
+    removed, keep = [], []
+    for a in discover_agents():
+        sd = a["skills_dir"]
+        if not sd:
+            continue
+        p = Path(sd) / name
+        if not os.path.lexists(p):
+            continue
+        if _is_whole_linked(Path(sd)):
+            keep.append(a["id"])
+            continue
+        k, _ = link_kind(p)
+        if k in ("junction", "symlink", "broken"):
+            if safe_remove_link(p):
+                removed.append(a["id"])
+        else:
+            keep.append(f"{a['id']}(实体目录未动)")
+
+    # 本地提交，方便回溯；不自动推
+    try:
+        git_run(["add", "-A"])
+        git_run(["commit", "-m", f"chore: 移除 skill {name}"])
+    except Exception:
+        pass
+
+    log(f"skill_remove {name} ({size/1024/1024:.1f}MB) -> {trash}, 清理 {len(removed)} 个链接")
+    msg = f"已移除 {name}（{human(size)}），清理 {len(removed)} 个 agent 的挂载"
+    if keep:
+        msg += f"；{len(keep)} 个无需处理"
+    msg += f"。原目录在 {trash}"
+    return True, msg
+
+
+def act_skill_purge_broken(payload):
+    """一次清掉所有悬空链接。只删链接，不碰任何实体目录。"""
+    state = scan()
+    broken = [m for m in state["mounts"] if m["kind"] == "broken"]
+    ok, fail, skipped = 0, [], 0
+    for m in broken:
+        p = Path(m["path"])
+        try:
+            if safe_remove_link(p):
+                ok += 1
+            else:
+                skipped += 1
+        except Exception as e:
+            fail.append(f"{m['agent']}/{m['name']}: {e}")
+    log(f"skill_purge_broken 删除 {ok} 个悬空链接，跳过 {skipped}，失败 {len(fail)}")
+    msg = f"已清除 {ok} 个悬空链接"
+    if skipped:
+        msg += f"，{skipped} 个不是链接已跳过"
+    if fail:
+        msg += f"，{len(fail)} 个失败"
+    return True, msg
+
+
+# ---------------------------------------------------------------- Git 备份
+
+GITIGNORE = """# 大模型权重与媒体/可执行文件，不纳入版本控制
+**/*.th
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.ckpt
+**/*.safetensors
+**/*.wav
+**/*.mp3
+**/*.mp4
+**/*.mov
+**/*.avi
+**/*.zip
+**/*.tar
+**/*.gz
+**/*.7z
+**/*.rar
+**/*.exe
+**/*.dll
+**/*.so
+**/*.dylib
+**/*.bin
+
+# 依赖与构建产物
+**/node_modules/
+**/dist/
+**/build/
+**/target/
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.pyc
+
+# 嵌套仓库与工具状态
+**/.git/
+.git.broken-*/
+.skills-manager/
+
+# 单个 skill 自带的超大体量模型资产（MusicGen 本地模型约 178MB，且是嵌套仓库）
+chord-flower-setup/assets/
+"""
+
+
+def git_run(args, cwd=None, timeout=180):
+    cwd = str(cwd or central_skills_dir())
+    try:
+        r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, "", "git 命令超时"
+    except FileNotFoundError:
+        return 127, "", "未找到 git，请先安装 Git for Windows"
+    return (r.returncode,
+            (r.stdout or b"").decode("utf-8", "replace").strip(),
+            (r.stderr or b"").decode("utf-8", "replace").strip())
+
+
+def git_state():
+    repo = central_skills_dir()
+    st = {
+        "repo": str(repo), "is_repo": False, "remote": "", "branch": "",
+        "last": None, "dirty": [], "untracked": [], "staged": [],
+        "commit_count": 0, "ok": True, "error": "", "size_hint": "",
+    }
+    rc, out, err = git_run(["rev-parse", "--is-inside-work-tree"])
+    if rc != 0 or out != "true":
+        # 判断是不是残留的残缺 .git
+        gd = repo / ".git"
+        st["broken_git"] = gd.is_dir()
+        st["error"] = "尚未初始化为 git 仓库"
+        return st
+
+    st["is_repo"] = True
+    rc, out, _ = git_run(["remote", "get-url", "origin"])
+    st["remote"] = out if rc == 0 else ""
+    rc, out, _ = git_run(["rev-parse", "--abbrev-ref", "HEAD"])
+    st["branch"] = out if rc == 0 else ""
+
+    rc, out, _ = git_run(["log", "-1", "--pretty=%h|%s|%ad|%an", "--date=format:%Y-%m-%d %H:%M"])
+    if rc == 0 and out:
+        p = out.split("|")
+        st["last"] = {"hash": p[0], "msg": p[1], "date": p[2], "author": p[3] if len(p) > 3 else ""}
+
+    rc, out, _ = git_run(["rev-list", "--count", "HEAD"])
+    st["commit_count"] = int(out) if rc == 0 and out.isdigit() else 0
+
+    rc, out, _ = git_run(["status", "--porcelain=v1", "-z"])
+    if rc == 0 and out:
+        for item in out.split("\0"):
+            if not item.strip():
+                continue
+            code, path = item[:2], item[3:] if len(item) > 3 else item[2:]
+            if code.startswith("??"):
+                st["untracked"].append(path)
+            elif code[0] in "MADRC":
+                st["staged"].append(path)
+            else:
+                st["dirty"].append(path)
+    return st
+
+
+def ensure_gitignore(repo: Path):
+    gi = repo / ".gitignore"
+    body = GITIGNORE
+    if gi.is_file():
+        old = gi.read_text(encoding="utf-8", errors="ignore")
+        if "# 大模型权重" in old:
+            return False
+        gi.write_text(old.rstrip() + "\n\n" + body, encoding="utf-8")
+    else:
+        gi.write_text(body, encoding="utf-8")
+    return True
+
+
+def act_set_agents(payload):
+    ids = payload.get("enabled")
+    if not isinstance(ids, list):
+        return False, "参数格式不对"
+    all_ids = {a["id"] for a in discover_agents()}
+    ids = [i for i in ids if i in all_ids]
+    save_agents_cfg({"enabled": ids, "updated": now_iso()})
+    log(f"set_agents enabled={len(ids)}: {','.join(sorted(ids))}")
+    return True, f"已启用 {len(ids)} 个 agent，其它 agent 不再计入诊断和同步"
+
+
+def act_agents_reset(payload):
+    save_agents_cfg({"enabled": None, "updated": now_iso()})
+    log("agents_reset 恢复为全部启用")
+    return True, "已恢复为全部启用"
+
+
+def act_agent_cleanup(payload):
+    """停用某个 agent：断开它的 skill 链接、清空它的 MCP 配置。
+       只动链接和配置文件，不碰中心库，也不碰 agent 本身。"""
+    aid = payload["agent"]
+    a = get_agent(aid)
+    links, mcps = 0, []
+
+    if a["skills_dir"]:
+        sd = Path(a["skills_dir"])
+        if _is_whole_linked(sd):
+            if safe_remove_link(sd):
+                sd.mkdir(parents=True, exist_ok=True)
+                links += 1
+        else:
+            for e in os.listdir(sd):
+                if e.startswith("."):
+                    continue
+                if safe_remove_link(sd / e):
+                    links += 1
+
+    for fn, fmt in a["mcp_files"]:
+        p = mcp_file_path(a["root"], fn)
+        if not p.is_file():
+            continue
+        backup_path(p)
+        try:
+            if fmt == "json":
+                d = json.loads(p.read_text(encoding="utf-8-sig"))
+                for k in ("mcpServers", "mcp"):
+                    if isinstance(d.get(k), dict) and d[k]:
+                        mcps.extend(d[k].keys())
+                        d[k] = {}
+                p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            else:
+                txt = p.read_text(encoding="utf-8", errors="ignore")
+                import re as _re
+                kept, skip = [], False
+                for ln in txt.splitlines(keepends=True):
+                    m = _re.match(r"^\s*\[\s*mcp_servers\s*\.", ln)
+                    if m:
+                        skip = True
+                        mcps.append("(toml)")
+                        continue
+                    if skip and ln.lstrip().startswith("["):
+                        skip = False
+                    if not skip:
+                        kept.append(ln)
+                p.write_text("".join(kept), encoding="utf-8")
+        except Exception as e:
+            return False, f"{fn} 处理失败：{e}"
+
+    log(f"agent_cleanup {aid}: 断开 {links} 个链接，清空 MCP {len(mcps)} 项")
+    return True, f"{aid}：断开 {links} 处 skill 挂载，清空 {len(mcps)} 个 MCP 配置（原文件已备份）"
+
+
+_push_lock = threading.Lock()
+_last_push = {"ts": 0.0}
+PUSH_INTERVAL = 300  # 5 分钟内不重复推送
+
+
+def _bg_push():
+    with _push_lock:
+        now = time.time()
+        if now - _last_push["ts"] < PUSH_INTERVAL:
+            return
+        rc, out, err = git_run(["push", "origin", "HEAD"], timeout=180)
+        if rc == 0:
+            _last_push["ts"] = now
+            log("auto push ok")
+        else:
+            log(f"auto push 失败: {(err or out)[:120]}")
+
+
+def auto_backup(reason=""):
+    """写操作后自动提交，并后台推送（节流 5 分钟）。
+       任何异常都吞掉，绝不影响主操作。"""
+    try:
+        repo = central_skills_dir()
+        if not (repo / ".git").is_dir():
+            return
+        git_run(["add", "-A"])
+        msg = f"auto: {reason}" if reason else "auto backup"
+        rc, out, err = git_run(["commit", "-m", msg])
+        if rc != 0:
+            return  # 没有改动
+        threading.Thread(target=_bg_push, daemon=True).start()
+    except Exception:
+        pass
+
+
+# 哪些动作算写操作，成功后要自动备份
+WRITE_ACTIONS = {
+    "skill_link", "skill_link_agent", "skill_unlink", "skill_mount",
+    "skill_adopt", "skill_adopt_agent", "skill_purge_broken",
+    "skill_import", "skill_remove", "skill_set_agent", "skill_distribute",
+    "agent_cleanup",
+}
+
+
+def act_git_init(payload):
+    repo = central_skills_dir()
+    remote = (payload.get("remote") or "").strip()
+    gd = repo / ".git"
+    moved = ""
+    if gd.is_dir():
+        rc, out, _ = git_run(["rev-parse", "--is-inside-work-tree"])
+        if rc != 0 or out != "true":
+            # 残缺仓库，挪走而不是删
+            ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            dst = repo / f".git.broken-{ts}"
+            try:
+                shutil.move(str(gd), str(dst))
+                moved = dst.name
+            except Exception as e:
+                return False, f"残留下 .git 无法移走：{e}"
+
+    rc, out, err = git_run(["init", "-b", "main"])
+    if rc != 0:
+        return False, f"git init 失败：{err or out}"
+
+    ensure_gitignore(repo)
+
+    git_run(["add", "-A"])
+    rc, out, err = git_run(["commit", "-m", f"init: {len(list_central()[0])} 个 skill"])
+    if rc != 0 and "nothing to commit" not in (out + err):
+        return False, f"首次提交失败：{err or out}"
+
+    msg = ""
+    if remote:
+        git_run(["remote", "remove", "origin"])
+        rc, out, err = git_run(["remote", "add", "origin", remote])
+        if rc != 0:
+            return False, f"设置远程失败：{err or out}"
+        msg = "，已绑定远程仓库"
+
+    log(f"git_init {repo} remote={remote}")
+    return True, f"仓库已初始化{msg}{f'，旧 .git 已改名为 {moved}' if moved else ''}"
+
+
+def act_git_set_remote(payload):
+    remote = (payload.get("remote") or "").strip()
+    if not remote:
+        return False, "仓库地址为空"
+    git_run(["remote", "remove", "origin"])
+    rc, out, err = git_run(["remote", "add", "origin", remote])
+    if rc != 0:
+        return False, f"设置失败：{err or out}"
+    log(f"git_set_remote {remote}")
+    return True, "远程地址已保存"
+
+
+def act_git_commit(payload):
+    msg = (payload.get("message") or "").strip()
+    if not msg:
+        msg = f"backup: {datetime.datetime.now():%Y-%m-%d %H:%M}"
+    git_run(["add", "-A"])
+    rc, out, err = git_run(["commit", "-m", msg])
+    if rc != 0:
+        if "nothing to commit" in (out + err):
+            return False, "没有需要提交的改动"
+        if "user.name" in (out + err) or "user.email" in (out + err):
+            return False, "还没配 git 用户名/邮箱"
+        return False, f"提交失败：{err or out}"
+    log(f"git_commit {msg}")
+    first = out.splitlines()[0] if out else "已提交"
+    return True, first
+
+
+def act_git_push(payload):
+    rc, out, err = git_run(["push", "-u", "origin", "HEAD"], timeout=600)
+    if rc != 0:
+        blob = (err or out)
+        if "could not read Username" in blob or "Authentication failed" in blob or "403" in blob:
+            return False, "认证失败。Windows 上首次推送会弹出 GitHub 登录窗口，如果没有弹出，请检查凭据管理器"
+        if "rejected" in blob or "non-fast-forward" in blob:
+            return False, "远程有你本地没有的提交，先点「拉取」再推"
+        if "not found" in blob or "does not appear to be a git repository" in blob:
+            return False, "找不到远程仓库，检查地址与权限"
+        return False, f"推送失败：{blob[:300]}"
+    log("git_push ok")
+    return True, "已推送到 GitHub"
+
+
+def act_git_pull(payload):
+    rc, out, err = git_run(["pull", "--rebase", "origin", "HEAD"], timeout=600)
+    if rc != 0:
+        return False, f"拉取失败：{(err or out)[:300]}"
+    log("git_pull ok")
+    return True, "已拉取远程更新"
+
+
+def act_git_ignore_broken(payload):
+    repo = central_skills_dir()
+    moved = []
+    for gd in repo.glob(".git.broken-*"):
+        try:
+            shutil.rmtree(gd, ignore_errors=True)
+            moved.append(gd.name)
+        except Exception:
+            pass
+    return (len(moved) > 0), f"清理了 {len(moved)} 个残余 .git 目录" if moved else "没有可清理的残余"
+
+
+ACTIONS = {
+    "skill_link": act_skill_link,
+    "skill_link_agent": act_skill_link_agent,
+    "skill_unlink": act_skill_unlink,
+    "skill_mount": act_skill_mount,
+    "skill_adopt": act_skill_adopt,
+    "skill_adopt_agent": act_skill_adopt_agent,
+    "skill_purge_broken": act_skill_purge_broken,
+    "skill_import": act_skill_import,
+    "skill_remove": act_skill_remove,
+    "skill_set_agent": act_skill_set_agent,
+    "skill_distribute": act_skill_distribute,
+    "mcp_remove": act_mcp_remove,
+    "mcp_sync": act_mcp_sync,
+    "set_agents": act_set_agents,
+    "agent_add": act_agent_add,
+    "agent_remove": act_agent_remove,
+    "agent_probe": act_agent_probe,
+    "agents_reset": act_agents_reset,
+    "agent_cleanup": act_agent_cleanup,
+    "git_init": act_git_init,
+    "git_set_remote": act_git_set_remote,
+    "git_commit": act_git_commit,
+    "git_push": act_git_push,
+    "git_pull": act_git_pull,
+    "git_ignore_broken": act_git_ignore_broken,
+}
+
+
+# ---------------------------------------------------------------- HTTP
+
+def make_handler():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import urllib.parse
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def _send(self, code, body, ctype="application/json; charset=utf-8"):
+            if isinstance(body, (dict, list)):
+                body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            elif isinstance(body, str):
+                body = body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = urllib.parse.urlparse(self.path).path
+            if path in ("/", "/index.html"):
+                if not UI_FILE.is_file():
+                    return self._send(500, "ui/index.html 缺失", "text/plain; charset=utf-8")
+                return self._send(200, UI_FILE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            if path == "/api/state":
+                try:
+                    return self._send(200, scan())
+                except Exception:
+                    return self._send(500, {"error": traceback.format_exc()})
+            if path.startswith("/icons/"):
+                fn = path.split("/")[-1]
+                fp = ICONS_DIR / fn
+                try:
+                    if fp.is_file() and fp.resolve().parent == ICONS_DIR.resolve():
+                        ctype = {".png": "image/png", ".svg": "image/svg+xml",
+                                 ".ico": "image/x-icon", ".jpg": "image/jpeg",
+                                 ".jpeg": "image/jpeg"}.get(fp.suffix.lower(), "application/octet-stream")
+                        data = fp.read_bytes()
+                        self.send_response(200)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("Cache-Control", "max-age=300")
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                except Exception:
+                    pass
+                return self._send(404, {"error": "icon not found"})
+            if path == "/api/git":
+                try:
+                    return self._send(200, git_state())
+                except Exception:
+                    return self._send(500, {"error": traceback.format_exc()})
+            if path == "/api/scan-path":
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                target = (qs.get("path") or [""])[0]
+                depth = int((qs.get("depth") or ["3"])[0] or 3)
+                if not target:
+                    return self._send(400, {"error": "缺少 path 参数"})
+                try:
+                    found, err = scan_skills_under(Path(target), max_depth=depth)
+                    if err:
+                        return self._send(200, {"ok": False, "error": err})
+                    return self._send(200, {"ok": True, "root": target, "found": found,
+                                            "total": len(found),
+                                            "new": sum(1 for f in found if not f["in_central"])})
+                except Exception:
+                    return self._send(500, {"ok": False, "error": traceback.format_exc()})
+            if path == "/api/git/log":
+                try:
+                    rc, out, _ = git_run(["log", "-15", "--pretty=%h|%s|%ad", "--date=format:%m-%d %H:%M"])
+                    commits = []
+                    if rc == 0 and out:
+                        for line in out.splitlines():
+                            p = line.split("|", 2)
+                            if len(p) >= 2:
+                                commits.append({"hash": p[0], "msg": p[1], "date": p[2] if len(p) > 2 else ""})
+                    return self._send(200, {"commits": commits})
+                except Exception:
+                    return self._send(500, {"commits": []})
+            if path == "/api/health":
+                return self._send(200, {"ok": True, "time": now_iso()})
+            return self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            path = urllib.parse.urlparse(self.path).path
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n) or b"{}")
+            except Exception:
+                body = {}
+            if path == "/api/action":
+                name = body.get("action")
+                fn = ACTIONS.get(name)
+                if not fn:
+                    return self._send(400, {"ok": False, "msg": f"未知操作 {name}"})
+                try:
+                    ok, msg = fn(body.get("payload") or {})
+                    if ok and name in WRITE_ACTIONS:
+                        auto_backup(msg[:60])
+                    return self._send(200, {"ok": ok, "msg": msg})
+                except Exception as e:
+                    log(f"ACTION FAIL {name}: {e}\n{traceback.format_exc()}")
+                    return self._send(200, {"ok": False, "msg": f"{type(e).__name__}: {e}"})
+            if path == "/api/scan":
+                try:
+                    return self._send(200, scan())
+                except Exception:
+                    return self._send(500, {"error": traceback.format_exc()})
+            return self._send(404, {"error": "not found"})
+
+        def log_message(self, fmt, *args):
+            pass
+
+    return H, ThreadingHTTPServer
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8899)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--open", action="store_true")
+    ap.add_argument("--scan-only", action="store_true", help="打印扫描结果到 stdout 后退出")
+    ap.add_argument("--central", default=None,
+                    help="中心库路径（默认 ~/.agent-skills/skills）")
+    args = ap.parse_args()
+
+    if args.central:
+        set_central_dir(args.central)
+
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    TMP_DIR.mkdir(parents=True, exist_ok=True)
+    cleanup_tmp()
+
+    if args.scan_only:
+        print(json.dumps(scan(), ensure_ascii=False, indent=2))
+        return
+
+    H, Srv = make_handler()
+    port = args.port
+    for attempt in range(12):
+        try:
+            srv = Srv((args.host, port), H)
+            break
+        except OSError:
+            port += 1
+    else:
+        print("端口都被占用，放弃", file=sys.stderr)
+        return
+    url = f"http://{args.host}:{port}/"
+    print(f"ToolHub 已启动: {url}")
+    print(f"  中心库: {central_skills_dir()}")
+    print(f"  备份:   {BACKUP_DIR}")
+    if args.open:
+        import webbrowser
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\n已停止")
+
+
+if __name__ == "__main__":
+    main()
