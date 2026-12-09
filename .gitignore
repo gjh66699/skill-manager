@@ -1,0 +1,31 @@
+# 运行时数据
+agents.json
+custom_agents.json
+logs/
+backup/
+tmp/
+server.log
+*.log
+
+# 截图与临时产物（icons/ 下的 png 要保留）
+/*.png
+/*.jpg
+/shot-*.png
+/_*.py
+/_*.js
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+
+# 本地备份
+*.bak
+*.bak-*
+ui/*.bak
