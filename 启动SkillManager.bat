@@ -6,7 +6,7 @@ set "URL=http://127.0.0.1:%PORT%/"
 
 netstat -ano | findstr "LISTENING" | findstr ":%PORT% " >nul 2>&1
 if %errorlevel%==0 (
-    echo ToolHub 已经在运行，直接打开浏览器…
+    echo Skill Manager 已经在运行，直接打开浏览器…
     start "" "%URL%"
     timeout /t 2 >nul
     exit /b 0
@@ -21,7 +21,7 @@ if %errorlevel%==0 (
     if %errorlevel%==0 (set "PY=py") else (set "PY=python")
 )
 
-echo 正在启动 ToolHub ^(端口 %PORT%^)…
+echo 正在启动 Skill Manager ^(端口 %PORT%^)…
 echo 关闭这个窗口就会停止服务。
 echo.
 start "" "%URL%"

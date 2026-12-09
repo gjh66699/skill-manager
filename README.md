@@ -1,6 +1,6 @@
 <div align="center">
 
-# ToolHub
+# Skill Manager
 
 **One skill library for every AI coding agent on your machine.**
 
@@ -8,11 +8,11 @@
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
 [![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
-[![Stars](https://img.shields.io/github/stars/gjh66699/toolhub?style=social)](https://github.com/gjh66699/toolhub/stargazers)
+[![Stars](https://img.shields.io/github/stars/gjh66699/skill-manager?style=social)](https://github.com/gjh66699/skill-manager/stargazers)
 
 [English](#english) · [中文](#中文)
 
-<img src="docs/dashboard.png" alt="ToolHub dashboard" width="100%">
+<img src="docs/dashboard.png" alt="Skill Manager dashboard" width="100%">
 
 </div>
 
@@ -76,8 +76,8 @@ Let your agent manage everything by itself. No dashboard needed, no HTTP service
 Python 3.8+. **Zero third-party dependencies** — the MCP server speaks the stdio protocol directly.
 
 ```bash
-git clone https://github.com/gjh66699/toolhub.git
-cd toolhub
+git clone https://github.com/gjh66699/skill-manager.git
+cd skill-manager
 python hub.py --port 8899
 ```
 
@@ -94,9 +94,9 @@ python hub.py --port 8899 --central "D:\my-skills"
 ```json
 {
   "mcpServers": {
-    "toolhub": {
+    "skill-manager": {
       "command": "python",
-      "args": ["<toolhub-dir>/mcp_server.py"]
+      "args": ["<skill-manager-dir>/mcp_server.py"]
     }
   }
 }
@@ -199,14 +199,14 @@ Agents are **auto-detected**: any `~/.<name>/` containing `skills/`, an MCP conf
 需要 Python 3.8+，**零第三方依赖**。
 
 ```bash
-git clone https://github.com/gjh66699/toolhub.git
-cd toolhub
+git clone https://github.com/gjh66699/skill-manager.git
+cd skill-manager
 python hub.py --port 8899
 ```
 
 浏览器打开 http://127.0.0.1:8899
 
-Windows 双击 `启动ToolHub.bat`。指定中心库位置：
+Windows 双击 `启动SkillManager.bat`。指定中心库位置：
 
 ```bash
 python hub.py --port 8899 --central "D:\my-skills"
@@ -217,9 +217,9 @@ python hub.py --port 8899 --central "D:\my-skills"
 ```json
 {
   "mcpServers": {
-    "toolhub": {
+    "skill-manager": {
       "command": "python",
-      "args": ["<toolhub目录>/mcp_server.py"]
+      "args": ["<skill-manager目录>/mcp_server.py"]
     }
   }
 }
