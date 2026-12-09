@@ -1021,6 +1021,57 @@ def re_compile(pattern):
     return re.compile(pattern)
 
 
+def act_mcp_dedup(payload):
+    """清理 MCP 重复配置里真正冗余的部分。
+       只清理停用 agent 的配置 —— 停用的 agent 不会运行，它的配置是纯冗余。
+       启用的 agent 各需一份，架构上无法合并。"""
+    server = (payload.get("server") or "").strip() or None
+    acfg = load_agents_cfg()
+    removed, kept = [], []
+    for a in discover_agents():
+        if is_enabled(a["id"], acfg):
+            continue                      # 启用的不动
+        if not a["mcp_files"]:
+            continue
+        for fn, fmt in a["mcp_files"]:
+            if fmt != "json":
+                continue
+            p = mcp_file_path(a["root"], fn)
+            if not p.is_file():
+                continue
+            try:
+                d = json.loads(p.read_text(encoding="utf-8-sig"))
+            except Exception:
+                continue
+            key = "mcpServers" if "mcpServers" in d else ("mcp" if "mcp" in d else None)
+            if not key or not isinstance(d.get(key), dict):
+                continue
+            names = [server] if server else list(d[key].keys())
+            hit = [n for n in names if n in d[key]]
+            if not hit:
+                continue
+            backup_path(p)
+            for n in hit:
+                del d[key][n]
+            try:
+                text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
+                json.loads(text)          # 写前校验
+                p.write_text(text, encoding="utf-8")
+                removed.append(f"{a['id']}:{','.join(hit)}")
+            except Exception as e:
+                kept.append(f"{a['id']}: 写入失败 {e}")
+
+    if not removed:
+        return False, ("没有可清理的冗余配置。启用的 agent 各需一份 MCP 配置，"
+                       "这是架构必然，无法合并")
+    total_cfgs = sum(r.count(",") + 1 for r in removed)
+    log(f"mcp_dedup 清理 {len(removed)} 个 agent / {total_cfgs} 条配置: {','.join(removed[:8])}")
+    msg = f"已清理 {len(removed)} 个停用 agent 的 {total_cfgs} 条配置"
+    if kept:
+        msg += f"；{len(kept)} 个失败"
+    return True, msg
+
+
 def act_mcp_remove(payload):
     aid, server = payload["agent"], payload["server"]
     a = get_agent(aid)
@@ -1907,6 +1958,7 @@ ACTIONS = {
     "skill_set_agent": act_skill_set_agent,
     "skill_distribute": act_skill_distribute,
     "mcp_remove": act_mcp_remove,
+    "mcp_dedup": act_mcp_dedup,
     "mcp_sync": act_mcp_sync,
     "set_agents": act_set_agents,
     "agent_add": act_agent_add,
