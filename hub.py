@@ -1312,9 +1312,68 @@ def act_mcp_remove(payload):
     return True, f"已从 {aid} 移除 {server}（原文件已备份）"
 
 
+def _toml_str(v):
+    """TOML 双引号字符串：反斜杠和双引号都要转义"""
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _toml_block(server, cfg):
+    """生成一段 [mcp_servers.x] 表定义"""
+    lines = [f"[mcp_servers.{server}]"]
+    cmd = cfg.get("command")
+    args = cfg.get("args") or []
+    url = cfg.get("url")
+    if url:
+        lines.append(f"url = {_toml_str(url)}")
+    if isinstance(cmd, str) and cmd:
+        lines.append(f"command = {_toml_str(cmd)}")
+    if isinstance(args, list) and args:
+        lines.append("args = [" + ", ".join(_toml_str(a) for a in args) + "]")
+    env = cfg.get("env")
+    if isinstance(env, dict) and env:
+        lines.append("")
+        lines.append(f"[mcp_servers.{server}.env]")
+        for k, v in env.items():
+            lines.append(f"{_toml_str(k).strip('"')} = {_toml_str(v)}")
+    return "\n".join(lines)
+
+
+def _json_entry_for(path: Path, server: str, base: dict):
+    """按目标文件已有条目的风格生成新条目。
+       Copilot 用 type: local + 必填 tools；标准 JSON 用 type: stdio。"""
+    try:
+        d = load_json_any(path)
+    except Exception:
+        d = {}
+    existing = {}
+    for k in MCP_TOP_KEYS:
+        v = d.get(k)
+        if isinstance(v, dict) and v:
+            existing = v
+            break
+    style_local = False
+    style_tools = False
+    for name, cfg0 in list(existing.items())[:3]:
+        if isinstance(cfg0, dict):
+            if str(cfg0.get("type", "")).lower() in ("local", "remote"):
+                style_local = True
+            if "tools" in cfg0:
+                style_tools = True
+    entry = dict(base)
+    if style_local:
+        entry["type"] = "local" if base.get("type") != "http" else "http"
+    elif base.get("url"):
+        entry["type"] = "http"
+    else:
+        entry["type"] = "stdio"
+    if style_tools:
+        entry["tools"] = ["*"]
+    return entry
+
+
 def act_mcp_sync(payload):
     """把某 server 的配置复制到其它 agent。
-       只处理 JSON 配置；TOML（Codex 等）会跳过并明确告知。"""
+       支持 JSON / JSONC / TOML；YAML 结构差异大，跳过并提示手改。"""
     server = payload["server"]
     targets = payload.get("targets") or []
     state = scan()
@@ -1325,50 +1384,82 @@ def act_mcp_sync(payload):
     src_cfg = per[src_agent][0]["cfg"]
     raw = {k: v for k, v in src_cfg.items() if k in ("command", "args", "url", "type", "env")}
 
-    added, had, toml_only, failed = [], [], [], []
+    added, had, skipped, failed = [], [], [], []
     for aid in targets:
         a = get_agent(aid)
-        jf = next(((fn, fmt) for fn, fmt in a["mcp_files"] if fmt == "json"), None)
-        if not jf:
-            toml_only.append(aid)
+        if not a:
+            failed.append(f"{aid}: 不存在")
             continue
-        p = mcp_file_path(a["root"], jf[0])
-        backup_path(p)
-        try:
-            d = json.loads(p.read_text(encoding="utf-8-sig"))
-            key = "mcpServers" if "mcpServers" in d else ("mcp" if "mcp" in d else "mcpServers")
-            d.setdefault(key, {})
-            if server in d[key]:
-                had.append(aid)
-                continue
-            d[key][server] = raw
-            text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
-            # 写前先验证能被解析，避免把配置写坏
-            json.loads(text)
-            p.write_text(text, encoding="utf-8")
-            added.append(aid)
-        except Exception as e:
-            failed.append(f"{aid}: {e}")
+        json_f = next(((fn, f) for fn, f in a["mcp_files"] if f == "json"), None)
+        toml_f = next(((fn, f) for fn, f in a["mcp_files"] if f == "toml"), None)
 
-    if not added:
-        parts = []
-        if had:
-            parts.append(f"{len(had)} 个已经有这个配置")
-        if toml_only:
-            parts.append(f"{len(toml_only)} 个是 TOML 配置（{', '.join(toml_only)}），需手动改")
-        if failed:
-            parts.append(f"{len(failed)} 个失败（{failed[0]}）")
-        return False, "没有写入：" + ("；".join(parts) if parts else "无有效目标")
+        # ---------- JSON / JSONC ----------
+        if json_f:
+            p = mcp_file_path(a["root"], json_f[0])
+            backup_path(p)
+            try:
+                d = load_json_any(p)
+                key = None
+                for k in MCP_TOP_KEYS:
+                    if isinstance(d.get(k), dict):
+                        key = k
+                        break
+                key = key or "mcpServers"
+                d.setdefault(key, {})
+                if server in d[key]:
+                    had.append(aid)
+                    continue
+                d[key][server] = _json_entry_for(p, server, raw)
+                text = json.dumps(d, ensure_ascii=False, indent=2) + "\n"
+                json.loads(text)                    # 写前校验
+                p.write_text(text, encoding="utf-8")
+                added.append(aid)
+            except Exception as e:
+                failed.append(f"{aid}: {e}")
+            continue
 
-    log(f"mcp_sync {server} -> {','.join(added)}")
-    msg = f"{server} 已同步到 {', '.join(added)}"
+        # ---------- TOML ----------
+        if toml_f:
+            p = mcp_file_path(a["root"], toml_f[0])
+            backup_path(p)
+            try:
+                import tomllib
+                txt = p.read_text(encoding="utf-8", errors="ignore")
+                parsed = tomllib.loads(txt)
+                existing = parsed.get("mcp_servers") or {}
+                if server in existing:
+                    had.append(aid)
+                    continue
+                block = _toml_block(server, raw)
+                # 追加到文件末尾，前面留空行
+                new_txt = txt.rstrip("\n")
+                if new_txt and not new_txt.endswith("\n\n"):
+                    new_txt += "\n\n"
+                else:
+                    new_txt += "\n"
+                new_txt += block + "\n"
+                tomllib.loads(new_txt)              # 写前校验整个文件
+                p.write_text(new_txt, encoding="utf-8")
+                added.append(aid)
+            except Exception as e:
+                failed.append(f"{aid}: {e}")
+            continue
+
+        skipped.append(aid)
+
+    parts = []
+    if added:
+        parts.append(f"已写入 {len(added)} 个：{', '.join(added)}")
     if had:
-        msg += f"；{len(had)} 个已有，跳过"
-    if toml_only:
-        msg += f"；{len(toml_only)} 个 TOML 配置需手动改（{', '.join(toml_only)}）"
+        parts.append(f"{len(had)} 个已有此项：{', '.join(had)}")
+    if skipped:
+        parts.append(f"{len(skipped)} 个格式不支持自动写（{', '.join(skipped)}），需手改")
     if failed:
-        msg += f"；{len(failed)} 个失败"
-    return True, msg
+        parts.append("失败：" + "；".join(failed))
+    ok = bool(added)
+    if ok:
+        log(f"mcp_sync {server} -> {added}")
+    return ok, "。".join(parts) or "没有可写入的目标"
 
 
 def _is_whole_linked(sd: Path) -> bool:
