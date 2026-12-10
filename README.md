@@ -138,7 +138,7 @@ for the full list of 25+ agents. Use **Add Agent** for anything outside that cov
 
 ## Limitations
 
-- Codex uses TOML, so MCP sync skips it
+- Goose uses YAML, so MCP sync skips it (JSON/JSONC/TOML are written automatically)
 - Some agents link their whole `skills/` directory to the library — those can't be adjusted per skill
 - A directory counts as a skill if it contains `SKILL.md` (case-insensitive)
 
@@ -259,7 +259,7 @@ agent 是**自动探测**的，而且按**文件内容**判断（不依赖固定
 
 ### 已知限制
 
-- Codex 用 TOML，MCP 同步会自动跳过
+- Goose 用 YAML，MCP 同步会跳过（JSON / JSONC / TOML 都能自动写入）
 - 部分 agent 的 `skills/` 目录整体就是中心库的 junction，无法逐项调整
 - 扫描以「目录含 `SKILL.md`」为判定标准（大小写不敏感）
 - 插件不纳入统一管理：各家插件依赖自己的 marketplace 与 `${PLUGIN_ROOT}` 环境变量，搬过去会失效
