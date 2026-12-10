@@ -1028,7 +1028,9 @@ def scan():
 
     return {
         "generated": now_iso(),
-        "hub": {"dir": str(HUB_DIR), "backup": str(BACKUP_DIR), "logs": str(LOG_DIR)},
+        "hub": {"dir": str(HUB_DIR), "backup": str(BACKUP_DIR), "logs": str(LOG_DIR),
+                "python": sys.executable,
+                "server": str(HUB_DIR / "mcp_server.py")},
         "central": {"dir": str(cdir), "count": len(central), "skills": central},
         "agents": [{k: v for k, v in a.items()} for a in agent_meta],
         "mounts": mounts,
