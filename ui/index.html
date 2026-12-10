@@ -1461,6 +1461,10 @@ function renderMcp(){
 
   const summary = `<div class="sect">
     <div class="sect-h"><h2>配置矩阵</h2>
+      <span class="sp"></span>
+      <button class="sm ghost" onclick="openSetupGuide()">配置指令</button>
+      <a class="chip" href="/docs/MCP-SETUP.md" target="_blank"
+         style="text-decoration:none;height:24px;display:inline-flex;align-items:center">格式文档 ↗</a>
       <span class="hint">行 = MCP server，列 = agent。绿色方框表示已配置，点击查看详情 ·
       格式差异见 <a href="/docs/MCP-SETUP.md" target="_blank" style="color:var(--info)">docs/MCP-SETUP.md</a></span></div>
     <div style="overflow:auto;border:1px solid var(--line);border-radius:10px">
@@ -1653,15 +1657,59 @@ function openMcpDup(server){
   openModal(`${server} · 部署分布`, body, buttons);
 }
 
+
+/* 给任意 agent 用的配置指令（可复制） */
+function openSetupGuide(){
+  const hubInfo = S.hub || {};
+  const py = hubInfo.python || 'python';
+  const server = hubInfo.server || String(S.central.dir || '').replace(/[\\/]skills$/, '') + '\\mcp_server.py';
+  const docPath = String(hubInfo.dir || '').replace(/[\\/]/g, '\\') + '\\docs\\MCP-SETUP.md';
+
+  const cmd = `请给当前 agent 添加一个 MCP server，名为 skill-manager：
+
+- command: ${py}
+- args:    ["${server}"]
+
+要求：
+1. 先按你自己的 MCP 配置格式来写（JSON / TOML / YAML 各不相同）
+2. 格式参考：${docPath}
+   在其中找到你所属的 agent，照那一节的写法抄
+3. 只往 MCP 配置里加这一项，文件里其它配置一个字都不要动
+4. 写完后验证配置文件能被正常解析，再确认确实加进去了
+
+加完之后，重启你自己的进程让配置生效。`;
+
+  const body = `
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:12px">
+      把下面这段复制给任何一个 agent（Claude Code、Cursor、Codex…），它就会自己按正确的格式配好。
+      里面的路径已经填好了本机的真实值，直接复制即可。
+    </div>
+    <pre id="guide-txt" style="max-height:44vh;overflow:auto;font-size:11.5px;line-height:1.75">${esc(cmd)}</pre>
+    <div style="font-size:11px;color:var(--ink3);margin-top:10px">
+      路径取自正在运行的这个服务，换机器或换 Python 环境后重新生成一次即可。
+    </div>`;
+
+  openModal('给 agent 的配置指令', body, [
+    {label:'关闭', cls:'ghost', fn:closeModal},
+    {label:'复制', cls:'primary', fn:()=>{
+      const t = document.getElementById('guide-txt').textContent;
+      navigator.clipboard.writeText(t).then(
+        () => toast('ok', '已复制，粘贴给 agent 即可'),
+        () => toast('bad', '复制失败，请手动选中文本'));
+    }},
+  ]);
+}
+
 function askMcpSync(server){
   mcpSyncServer = server;
   const have = Object.keys(S.mcp[server] || {});
+  // JSON / JSONC / TOML 都能自动写；只剩 YAML 需要手改
   const cand = (S.agents || []).filter(a =>
     a.enabled && !have.includes(a.id) &&
-    (a.mcp_files || []).some(f => f[1] === 'json'));
+    (a.mcp_files || []).some(f => ['json', 'toml'].includes(f[1])));
   const tomlOnly = (S.agents || []).filter(a =>
     a.enabled && !have.includes(a.id) &&
-    (a.mcp_files || []).length && !(a.mcp_files || []).some(f => f[1] === 'json'));
+    (a.mcp_files || []).length && !(a.mcp_files || []).some(f => ['json', 'toml'].includes(f[1])));
 
   if (!cand.length && !tomlOnly.length){
     openModal('同步配置', `<div class="empty">所有 agent 都已经有这个配置了</div>`,
@@ -1689,7 +1737,8 @@ function askMcpSync(server){
       </div>` : ''}
     ${tomlOnly.length ? `
       <div class="warnbox" style="margin-top:12px">
-        以下 agent 用的是 TOML 配置（<code>config.toml</code>），暂不支持自动写入，需要手动改：
+        以下 agent 的配置格式暂不支持自动写入（YAML 缩进层级差异太大），需要按
+        <a href="/docs/MCP-SETUP.md" target="_blank" style="color:var(--info)">格式文档</a> 手动改：
         ${tomlOnly.map(a => `<b>${esc(a.label)}</b>`).join('、')}
       </div>` : ''}`,
     [{label:'取消', cls:'ghost', fn:closeModal},
