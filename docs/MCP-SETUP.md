@@ -301,11 +301,14 @@ extensions:
 
 **MCP 同步的边界**：
 
-| 目标格式 | 能否自动写 |
-|---|---|
-| JSON / JSONC | ✅ 可以（只改 MCP 那个键，其余不动） |
-| TOML | ❌ 跳过并提示手改（结构差异大，写错会让 agent 起不来） |
-| YAML | ❌ 同上 |
+| 目标格式 | 能否自动写 | 说明 |
+|---|---|---|
+| JSON / JSONC | ✅ | 只改 MCP 那个键，其余配置一个字不动 |
+| Copilot 风格 | ✅ | 自动加 `type: "local"` 和必填的 `tools: ["*"]` |
+| TOML（Codex） | ✅ | 追加 `[mcp_servers.x]` 块，写前用 tomllib 校验整个文件 |
+| YAML（Goose） | ❌ | 层级缩进差异大，跳过并提示手改 |
+
+写 TOML 时会先备份原文件，再用 `tomllib` 解析一遍确认没写坏，才真正落盘。
 
 ---
 
