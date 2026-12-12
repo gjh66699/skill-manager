@@ -1544,7 +1544,32 @@ function renderMcp(){
     </div>
   </div>`;
 
-  const summary = deploy + `<div class="sect">
+  // 本地备份快照（每次写配置前自动生成）
+  const bks = (S.backups || []).filter(b => b.count);
+  const snap = bks.length ? `<div class="sect">
+    <div class="sect-h"><h2>本地快照</h2>
+      <span class="hint">每次改写配置前自动备份，可回滚</span>
+      <span class="sp"></span>
+      <button class="sm ghost" onclick="openBackups()">全部 ${bks.length} 个 ›</button></div>
+    <div class="dep-list">
+    ${bks.slice(0, 3).map(b => `
+      <div class="dep-row">
+        <div class="dep-name">
+          <code>${esc(b.id)}</code>
+          <span class="dep-cnt">${b.count}</span>
+        </div>
+        <div class="dep-agents">
+          ${b.files.slice(0, 5).map(f => `<span class="dep-a on" title="${esc(f.origin || '（旧快照，未记录路径）')}">
+            <b>${esc(f.name)}</b></span>`).join('')}
+          ${b.files.length > 5 ? `<span class="dep-more">+${b.files.length - 5}</span>` : ''}
+          ${b.legacy ? '<span class="chip wn" style="margin-left:4px">未记录路径</span>' : ''}
+        </div>
+        <button class="sm ghost" onclick="openBackups('${esc(b.id)}')">恢复</button>
+      </div>`).join('')}
+    </div>
+  </div>` : '';
+
+  const summary = deploy + snap + `<div class="sect">
     <div class="sect-h"><h2>配置矩阵</h2>
       <span class="sp"></span>
       <button class="sm ghost" onclick="runVerifyMcp(this)">检查路径</button>
@@ -1811,6 +1836,59 @@ function mdToHtml(md){
   }
   flushTable();
   return out.join('');
+}
+
+/* 本地备份快照：查看与恢复 */
+function openBackups(focusId){
+  const bks = (S.backups || []).filter(b => b.count);
+  if (!bks.length){
+    openModal('本地快照', '<div class="empty">还没有备份快照</div>',
+      [{label:'关闭', cls:'ghost', fn:closeModal}]);
+    return;
+  }
+  const body = `
+    <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:12px">
+      每次改写 agent 配置前都会先备份原文件。恢复会在覆盖前再备份一次当前内容，可以反复回滚。
+    </div>
+    <div style="max-height:56vh;overflow:auto;display:flex;flex-direction:column;gap:8px">
+    ${bks.map(b => `
+      <div style="background:var(--s1);border:1px solid var(--line);border-radius:9px;padding:10px 12px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
+          <code style="font-size:12px;color:var(--ink)">${esc(b.id)}</code>
+          <span class="chip">${b.count} 个文件 · ${b.bytes_text}</span>
+          ${b.legacy ? '<span class="chip wn">旧快照</span>' : ''}
+          <span class="sp" style="flex:1"></span>
+          ${b.legacy ? '' : `<button class="sm ghost" onclick="doRestore('${esc(b.id)}', [])">全部恢复</button>`}
+        </div>
+        ${b.files.map(f => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:11.5px">
+          <span style="color:var(--ink2);min-width:130px">${esc(f.name)}</span>
+          <span style="color:var(--ink4);font-family:ui-monospace,Consolas,monospace;
+            font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+            title="${esc(f.origin || '未记录原始路径')}">${esc(f.origin || '未记录原始路径')}</span>
+          ${f.key && f.origin ? `<button class="sm ghost" onclick="doRestore('${esc(b.id)}', ['${esc(f.key)}'])">恢复</button>` : ''}
+        </div>`).join('')}
+      </div>`).join('')}
+    </div>`;
+  openModal('本地快照', body, [{label:'关闭', cls:'ghost', fn:closeModal}]);
+}
+
+async function doRestore(id, keys){
+  try{
+    const r = await fetch('/api/action', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({action:'restore_backup', payload:{id, keys}})
+    });
+    const j = await r.json();
+    if (j.ok){
+      closeModal();
+      toast('ok', j.msg || '已恢复');
+      setTimeout(() => location.reload(), 900);
+    } else {
+      toast('bad', j.msg || '恢复失败');
+    }
+  }catch(e){
+    toast('bad', '恢复失败：' + e.message);
+  }
 }
 
 async function openDocs(){
