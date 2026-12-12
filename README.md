@@ -215,7 +215,18 @@ python hub.py --port 8899
 
 浏览器打开 http://127.0.0.1:8899
 
-Windows 双击 `启动SkillManager.bat`。指定中心库位置：
+**一键启动（Windows）**：`launch.py` 会先探测端口，没在跑就后台静默启动（不弹黑窗口），
+就绪后打开浏览器。可以给 `pythonw.exe launch.py` 建桌面快捷方式，图标用 `icons/app.ico`。
+
+开机自启：
+
+```bash
+python autostart.py on      # 开机静默启动
+python autostart.py off     # 关闭
+python autostart.py status  # 查看
+```
+
+指定中心库位置：
 
 ```bash
 python hub.py --port 8899 --central "D:\my-skills"
