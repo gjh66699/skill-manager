@@ -40,9 +40,12 @@ def notify_error(msg):
 
 
 def main():
-    # 已经在跑，直接打开
+    # --silent：只确保服务在跑，不打开浏览器（开机自启用）
+    silent = "--silent" in sys.argv
+
     if port_open():
-        webbrowser.open(URL)
+        if not silent:
+            webbrowser.open(URL)
         return
 
     hub = HUB_DIR / "hub.py"
@@ -73,12 +76,15 @@ def main():
     # 等到端口就绪，最多 20 秒
     for _ in range(80):
         if port_open():
-            webbrowser.open(URL)
+            if not silent:
+                webbrowser.open(URL)
             return
         if proc.poll() is not None:          # 进程已退出
             break
         time.sleep(0.25)
 
+    if silent:
+        return
     notify_error(
         f"服务启动超时。\n\n"
         f"可能原因：\n"
