@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import datetime
 import argparse
+import ctypes
 import traceback
 import stat as statmod
 import time
@@ -26,6 +27,7 @@ from pathlib import Path
 
 HOME = Path.home()
 HUB_DIR = Path(__file__).resolve().parent
+ICON_DIR = HUB_DIR / "icons"
 BACKUP_DIR = HUB_DIR / "backup"
 LOG_DIR = HUB_DIR / "logs"
 UI_FILE = HUB_DIR / "ui" / "index.html"
@@ -570,6 +572,211 @@ def _known_locations():
         # VS Code 工作区级（放在项目里，不作为 agent 登记）
     ]
     return [(i, l, r, f) for i, l, r, f in items if r is not None and Path(r).exists()]
+
+
+
+# ---------------------------------------------------------------- 图标提取
+
+class _ICONINFO(ctypes.Structure):
+    _fields_ = [("fIcon", ctypes.c_void_p), ("xHotspot", ctypes.c_ulong),
+                ("yHotspot", ctypes.c_ulong), ("hbmMask", ctypes.c_void_p),
+                ("hbmColor", ctypes.c_void_p)]
+
+
+class _BMIH(ctypes.Structure):
+    _fields_ = [("biSize", ctypes.c_ulong), ("biWidth", ctypes.c_long),
+                ("biHeight", ctypes.c_long), ("biPlanes", ctypes.c_ushort),
+                ("biBitCount", ctypes.c_ushort), ("biCompression", ctypes.c_ulong),
+                ("biSizeImage", ctypes.c_ulong), ("biXPelsPerMeter", ctypes.c_long),
+                ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", ctypes.c_ulong),
+                ("biClrImportant", ctypes.c_ulong)]
+
+
+class _BMI(ctypes.Structure):
+    _fields_ = [("bmiHeader", _BMIH), ("bmiColors", ctypes.c_ulong * 3)]
+
+
+def extract_exe_icon(exe, size=128, dest_name=None):
+    """从 exe 提取图标存成 PNG，返回是否成功。仅 Windows 有效。
+       dest_name 传 agent id，保证文件名规范且不重复。"""
+    if os.name != "nt":
+        return False
+    exe = Path(exe)
+    if not exe.is_file():
+        return False
+    stem = (dest_name or exe.stem).lower().replace(" ", "-")
+    dest = ICON_DIR / f"{stem}.png"
+    if dest.is_file():
+        return True
+    try:
+        u32, g32 = ctypes.windll.user32, ctypes.windll.gdi32
+        u32.PrivateExtractIconsW.restype = ctypes.c_uint
+        u32.PrivateExtractIconsW.argtypes = [
+            ctypes.c_wchar_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_uint),
+            ctypes.c_uint, ctypes.c_uint]
+        u32.GetIconInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(_ICONINFO)]
+        u32.GetDC.restype = ctypes.c_void_p
+        u32.GetDC.argtypes = [ctypes.c_void_p]
+        u32.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        g32.GetDIBits.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint,
+                                  ctypes.c_uint, ctypes.c_void_p,
+                                  ctypes.POINTER(_BMI), ctypes.c_uint]
+        g32.DeleteObject.argtypes = [ctypes.c_void_p]
+        u32.DestroyIcon.argtypes = [ctypes.c_void_p]
+
+        for sz in (256, 128, 64, 48, 32):
+            ph = (ctypes.c_void_p * 1)()
+            pi = (ctypes.c_uint * 1)()
+            n = u32.PrivateExtractIconsW(str(exe), 0, sz, sz, ph, pi, 1, 0)
+            if not n or not ph[0]:
+                continue
+            hicon = ph[0]
+            ii = _ICONINFO()
+            if not u32.GetIconInfo(hicon, ctypes.byref(ii)):
+                u32.DestroyIcon(hicon)
+                continue
+            try:
+                hdc = u32.GetDC(None)
+                bi = _BMI()
+                bi.bmiHeader.biSize = ctypes.sizeof(_BMIH)
+                bi.bmiHeader.biWidth = sz
+                bi.bmiHeader.biHeight = -sz
+                bi.bmiHeader.biPlanes = 1
+                bi.bmiHeader.biBitCount = 32
+                bi.bmiHeader.biCompression = 0
+                buf = ctypes.create_string_buffer(sz * sz * 4)
+                got = g32.GetDIBits(hdc, ii.hbmColor, 0, sz, buf,
+                                    ctypes.byref(bi), 0)
+                u32.ReleaseDC(None, hdc)
+                if not got:
+                    continue
+                from PIL import Image
+                img = Image.frombuffer("RGBA", (sz, sz), buf.raw, "raw", "BGRA", 0, 1)
+                if img.getextrema()[3][1] == 0:
+                    img = img.convert("RGB").convert("RGBA")
+                if img.size != (128, 128):
+                    img = img.resize((128, 128), Image.LANCZOS)
+                img.save(dest, "PNG")
+                return True
+            finally:
+                if ii.hbmColor:
+                    g32.DeleteObject(ii.hbmColor)
+                if ii.hbmMask:
+                    g32.DeleteObject(ii.hbmMask)
+                u32.DestroyIcon(hicon)
+    except Exception:
+        return False
+    return False
+
+
+# ---------------------------------------------------------------- 本机扫描
+
+# 已知 AI 工具：目录名/进程名关键词 -> (id, 显示名)
+KNOWN_APPS = {
+    "antigravity": ("antigravity", "Antigravity"),
+    "cursor": ("cursor", "Cursor"),
+    "windsurf": ("windsurf", "Windsurf"),
+    "codeium": ("windsurf", "Windsurf"),
+    "zed": ("zed", "Zed"),
+    "trae": ("trae", "Trae"),
+    "kiro": ("kiro", "Kiro"),
+    "cline": ("cline", "Cline"),
+    "continue": ("continue", "Continue"),
+    "aider": ("aider", "Aider"),
+    "goose": ("goose", "Goose"),
+    "opencode": ("opencode", "OpenCode"),
+    "amp": ("amp", "Amp"),
+    "copilot": ("copilot", "Copilot"),
+    "codex": ("codex", "Codex"),
+    "trae-cn": ("trae-cn", "Trae CN"),
+    "junie": ("junie", "Junie"),
+    "qoder": ("qoder", "Qoder"),
+    "workbuddy": ("workbuddy", "WorkBuddy"),
+    "codebuddy": ("codebuddy", "CodeBuddy"),
+    "claude": ("claude", "Claude"),
+    "warp": ("warp", "Warp"),
+}
+
+
+def _scan_bases():
+    """可能装 AI 工具的目录。Programs 优先 —— 那里是真正的安装位置，
+       外层目录里的 *-updater 只有安装器，认错了会拿到 installer.exe。"""
+    bases = []
+    for env in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "APPDATA"):
+        key = "PROGRAMFILES(X86)" if "(X86)" in env else env
+        v = os.environ.get(key) or os.environ.get(env)
+        if v and Path(v).is_dir():
+            bases.append(Path(v))
+    ordered = []
+    for b in bases:
+        prog = b / "Programs"
+        if prog.is_dir():
+            ordered.append(prog)          # 先扫 Programs
+    ordered.extend(bases)
+    return list(dict.fromkeys(ordered))
+
+
+def _find_app_exe(folder: Path):
+    """在应用目录里找主 exe：优先与目录同名的，其次最大的 exe"""
+    if not folder.is_dir():
+        return None
+    exes = []
+    try:
+        for e in folder.iterdir():
+            if e.is_file() and e.suffix.lower() == ".exe":
+                exes.append(e)
+    except (OSError, PermissionError):
+        return None
+    if not exes:
+        return None
+    # 过滤掉安装器、卸载器、崩溃上报这类辅助程序
+    BAD = ("unins", "installer", "setup", "update", "crash", "helper", "report")
+    real = [e for e in exes if not any(b in e.stem.lower() for b in BAD)]
+    if not real:
+        real = exes
+    named = [e for e in real if e.stem.lower() == folder.name.lower()]
+    if named:
+        return named[0]
+    real.sort(key=lambda e: e.stat().st_size, reverse=True)
+    return real[0]
+
+
+def scan_installed():
+    """扫描本机已安装的 AI 工具，返回 {已装, 已纳管}"""
+    managed = {a["id"] for a in discover_agents()}
+    found = {}
+    for base in _scan_bases():
+        try:
+            subs = list(base.iterdir())
+        except (OSError, PermissionError):
+            continue
+        for d in subs:
+            if not d.is_dir():
+                continue
+            key = d.name.lower().replace(" ", "-")
+            if any(x in key for x in ("updater", "installer", "setup", "-switch")):
+                continue
+            hit = None
+            for kw in sorted(KNOWN_APPS, key=len, reverse=True):
+                if kw in key:
+                    hit = KNOWN_APPS[kw]
+                    break
+            if not hit:
+                continue
+            aid, label = hit
+            if aid in found:
+                continue
+            exe = _find_app_exe(d)
+            if not exe:
+                continue
+            icon_ok = extract_exe_icon(exe, dest_name=aid)
+            found[aid] = {
+                "id": aid, "label": label, "exe": str(exe),
+                "dir": str(d), "icon": icon_ok,
+                "managed": aid in managed,
+            }
+    return sorted(found.values(), key=lambda x: (x["managed"], x["id"]))
 
 
 def discover_agents():
@@ -1699,7 +1906,9 @@ def act_skill_import(payload):
 
 
 def act_skill_distribute(payload):
-    """把中心库里所有 skill 补齐到所有启用的 agent（缺哪个补哪个）。"""
+    """把中心库里所有 skill 补齐到指定 agent（不传 targets 则全部启用）。
+       缺哪个补哪个，实体目录和已有链接都不动。"""
+    targets = set(payload.get("targets") or [])
     cen = central_skills_dir()
     try:
         names = sorted(e for e in os.listdir(cen)
@@ -1710,6 +1919,8 @@ def act_skill_distribute(payload):
     total, touched, fail = 0, [], []
     for a in discover_agents():
         if not is_enabled(a["id"], acfg):
+            continue
+        if targets and a["id"] not in targets:
             continue
         sd = a["skills_dir"]
         if not sd:
@@ -2273,6 +2484,7 @@ ACTIONS = {
     "agent_add": act_agent_add,
     "agent_remove": act_agent_remove,
     "agent_probe": act_agent_probe,
+    "scan_installed": lambda p: (True, json.dumps(scan_installed(), ensure_ascii=False)),
     "agents_reset": act_agents_reset,
     "agent_cleanup": act_agent_cleanup,
     "git_init": act_git_init,
