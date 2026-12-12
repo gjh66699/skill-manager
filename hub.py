@@ -1583,6 +1583,69 @@ def _json_entry_for(path: Path, server: str, base: dict):
     return entry
 
 
+
+# ---------------------------------------------------------------- 配置有效性
+
+def _resolve_cmd(cmd: str):
+    """判断 command 是否可用：绝对路径看存在，裸命令看 PATH"""
+    if not cmd:
+        return None
+    c = str(cmd).strip().strip('"')
+    if c.startswith(("http://", "https://")):
+        return None                       # url 类型的 server，没有 command
+    p = Path(c)
+    if p.is_absolute():
+        return p if p.exists() else False
+    found = shutil.which(c)
+    return Path(found) if found else False
+
+
+def verify_mcp_configs():
+    """逐条检查 MCP 配置里的路径是否真实存在。
+       换机器 / 换 Python 环境后最容易失效的就是这些绝对路径。"""
+    state = scan()
+    broken, ok_count = [], 0
+    for server, per in state["mcp"].items():
+        for aid, entries in per.items():
+            cfg = entries[0]["cfg"]
+            problems = []
+
+            cmd = cfg.get("command")
+            if cmd:
+                r = _resolve_cmd(str(cmd))
+                if r is False:
+                    problems.append(f"命令找不到：{cmd}")
+
+            for a in (cfg.get("args") or []):
+                a = str(a)
+                low = a.lower()
+                # 只检查看起来像脚本/程序的参数
+                if low.endswith((".py", ".js", ".mjs", ".cjs", ".exe", ".bat", ".cmd")):
+                    if not Path(a).is_file():
+                        problems.append(f"文件不存在：{a}")
+
+            if problems:
+                broken.append({
+                    "server": server, "agent": aid,
+                    "file": entries[0].get("file"),
+                    "problems": problems,
+                })
+            else:
+                ok_count += 1
+
+    return {"ok": ok_count, "broken": broken, "total": ok_count + len(broken)}
+
+
+def act_verify_mcp(payload):
+    r = verify_mcp_configs()
+    if not r["broken"]:
+        return True, f"全部 {r['total']} 条 MCP 配置的路径都有效"
+    lines = [f"{len(r['broken'])}/{r['total']} 条配置有问题："]
+    for b in r["broken"][:10]:
+        lines.append(f"  {b['server']} @ {b['agent']}：" + "；".join(b["problems"]))
+    return False, "\n".join(lines)
+
+
 def act_mcp_sync(payload):
     """把某 server 的配置复制到其它 agent。
        支持 JSON / JSONC / TOML；YAML 结构差异大，跳过并提示手改。"""
@@ -2482,6 +2545,7 @@ ACTIONS = {
     "skill_distribute": act_skill_distribute,
     "mcp_remove": act_mcp_remove,
     "mcp_dedup": act_mcp_dedup,
+    "verify_mcp": act_verify_mcp,
     "mcp_sync": act_mcp_sync,
     "set_agents": act_set_agents,
     "agent_add": act_agent_add,
