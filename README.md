@@ -56,11 +56,15 @@ Install once. Every agent sees it instantly.
 - **Scan any directory or zip** — finds skills that never made it to the library
 - **MCP matrix** — rows = servers, columns = agents; config drift visible at a glance
 - **Diagnostics** — dead links, physical copies, un-adopted skills, config drift — each with a one-click fix
+- **Path verification** — checks every MCP config's `command` / `args` actually exist; catches breakage after switching Python or moving the repo
+- **Local machine scan** — finds installed AI tools by their exe, extracts icons from them, even if they have no MCP config yet
 - **GitHub backup** — writes auto-commit, push happens in the background
 
-| Per-agent view | MCP matrix |
+| Skill cards | Per-agent view |
 |---|---|
-| <img src="docs/agents.png" width="100%"> | <img src="docs/mcp.png" width="100%"> |
+| <img src="docs/skills.png" width="100%"> | <img src="docs/agents.png" width="100%"> |
+
+<img src="docs/mcp.png" width="100%" alt="MCP deployment matrix">
 
 **MCP server — 32 tools**
 
@@ -186,6 +190,8 @@ for the full list of 25+ agents. Use **Add Agent** for anything outside that cov
 - **扫描任意目录或 zip** — 找出没进中心库的 skill，一键导入
 - **MCP 矩阵** — 行是 server、列是 agent，配置漂移一眼可见
 - **体检诊断** — 死链、实体副本、漏收编、配置漂移，每条都能一键修复
+- **路径校验** — 检查每条 MCP 配置的 `command` / `args` 是否真实存在，换 Python 环境或移动仓库后能立刻发现问题
+- **本机扫描** — 按 exe 找出已安装的 AI 工具并提取图标，即使它还没配 MCP
 - **GitHub 备份** — 写操作自动 commit，后台推送
 
 **MCP Server（32 个工具）**
