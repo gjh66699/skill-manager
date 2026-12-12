@@ -1547,6 +1547,7 @@ function renderMcp(){
   const summary = deploy + `<div class="sect">
     <div class="sect-h"><h2>配置矩阵</h2>
       <span class="sp"></span>
+      <button class="sm ghost" onclick="runVerifyMcp(this)">检查路径</button>
       <button class="sm ghost" onclick="openSetupGuide()">配置指令</button>
       <button class="sm ghost" onclick="openDocs()">配置文档</button>
       <span class="hint">行 = MCP server，列 = agent。绿色方框表示已配置，点击查看详情 ·
@@ -1825,6 +1826,41 @@ async function openDocs(){
     const el = document.querySelector('#modal .modal-b');
     if (el) el.innerHTML = `<div class="warnbox">读不到文档：${esc(e.message)}<br>
       文件位置：<code>docs/MCP-SETUP.md</code></div>`;
+  }
+}
+
+
+/* 检查所有 MCP 配置里的路径是否还有效 */
+async function runVerifyMcp(btn){
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '检查中…';
+  try{
+    const r = await fetch('/api/action', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({action:'verify_mcp', payload:{}})
+    });
+    const j = await r.json();
+    if (j.ok){
+      toast('ok', j.msg || '全部配置的路径都有效');
+    } else {
+      const lines = String(j.msg || '').split('\n');
+      const head = lines.shift() || '发现问题';
+      const detail = lines.filter(Boolean).slice(0, 40);
+      openModal('MCP 配置路径检查', `
+        <div class="warnbox" style="margin-bottom:12px">${esc(head)}</div>
+        <pre style="max-height:46vh;overflow:auto">${esc(detail.join('\n'))}</pre>
+        <div style="font-size:11px;color:var(--ink3);margin-top:10px">
+          这些路径可能因为换了 Python 环境、移动了仓库、或卸载了某个工具而失效。
+          点对应 agent 的配置可以手动修正，或用「配置指令」重新生成。
+        </div>`,
+        [{label:'关闭', cls:'ghost', fn:closeModal}]);
+    }
+  }catch(e){
+    toast('bad', '检查失败：' + e.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = old;
   }
 }
 
