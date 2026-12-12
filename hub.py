@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import json
+import hashlib
 import shutil
 import subprocess
 import datetime
@@ -1248,6 +1249,7 @@ def scan():
         "plugins": plugins,
         "issues": issues,
         "notes": notes,
+        "backups": list_backups(),
         "stats": {
             "central_skills": len(central),
             "agents": len(agent_meta),
@@ -1273,12 +1275,132 @@ def scan():
 # ---------------------------------------------------------------- 操作
 
 def backup_path(p: Path):
+    """备份单个文件，并用 manifest.json 记录原始路径。
+       文件名用路径哈希，避免不同 agent 的 mcp.json 互相覆盖。"""
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest = BACKUP_DIR / ts / p.name
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if p.is_file():
-        shutil.copy2(p, dest)
+    day = BACKUP_DIR / ts
+    day.mkdir(parents=True, exist_ok=True)
+
+    try:
+        orig = str(Path(p).resolve())
+    except OSError:
+        orig = str(p)
+    key = hashlib.sha1(orig.encode("utf-8")).hexdigest()[:12]
+    dest = day / f"{key}{Path(p).suffix}"
+    if Path(p).is_file():
+        try:
+            shutil.copy2(p, dest)
+        except OSError:
+            return dest
+
+    # 记录映射，恢复时才知道该放回哪
+    mf = day / "manifest.json"
+    data = {}
+    if mf.is_file():
+        try:
+            data = json.loads(mf.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    files = data.get("files") or {}
+    files[key] = {
+        "origin": orig,
+        "name": Path(p).name,
+        "stored": dest.name,
+        "size": dest.stat().st_size if dest.is_file() else 0,
+        "time": now_iso(),
+    }
+    data["files"] = files
+    data.setdefault("created", now_iso())
+    try:
+        mf.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
     return dest
+
+
+def list_backups():
+    """列出所有备份快照（新的在前）"""
+    out = []
+    if not BACKUP_DIR.is_dir():
+        return out
+    for d in sorted(BACKUP_DIR.iterdir(), reverse=True):
+        if not d.is_dir():
+            continue
+        mf = d / "manifest.json"
+        files = []
+        legacy = False
+        if mf.is_file():
+            try:
+                data = json.loads(mf.read_text(encoding="utf-8"))
+                for k, v in (data.get("files") or {}).items():
+                    files.append({
+                        "key": k, "origin": v.get("origin", ""),
+                        "name": v.get("name", ""), "stored": v.get("stored", ""),
+                        "size": v.get("size", 0), "time": v.get("time", ""),
+                        "exists": (d / v.get("stored", "")).is_file(),
+                    })
+            except Exception:
+                files = []
+        if not files:
+            legacy = True
+            for f in sorted(d.iterdir()):
+                if f.is_file() and f.name != "manifest.json":
+                    files.append({
+                        "key": "", "origin": "", "name": f.name,
+                        "stored": f.name, "size": f.stat().st_size,
+                        "time": d.name, "exists": True,
+                    })
+        total = sum(f["size"] for f in files)
+        out.append({
+            "id": d.name, "files": files, "count": len(files),
+            "bytes": total, "bytes_text": human(total),
+            "legacy": legacy,
+        })
+    return out
+
+
+def act_restore_backup(payload):
+    """把某个快照里的文件恢复到原始位置（恢复前再备份一次当前内容）"""
+    bid = payload.get("id")
+    keys = payload.get("keys") or []
+    if not bid:
+        return False, "缺少快照 id"
+    day = BACKUP_DIR / bid
+    if not day.is_dir():
+        return False, f"没有这个快照：{bid}"
+    mf = day / "manifest.json"
+    if not mf.is_file():
+        return False, ("这个快照是旧版本生成的，没记录原始路径，无法自动恢复。"
+                       "文件在 " + str(day))
+    data = json.loads(mf.read_text(encoding="utf-8"))
+    files = data.get("files") or {}
+    if keys:
+        files = {k: v for k, v in files.items() if k in keys}
+    if not files:
+        return False, "没有选中要恢复的文件"
+
+    done, failed = [], []
+    for k, v in files.items():
+        src = day / v.get("stored", "")
+        dest = Path(v.get("origin", ""))
+        if not src.is_file() or not dest.parent.is_dir():
+            failed.append(f"{v.get('name')}: 源或目标不存在")
+            continue
+        try:
+            if dest.is_file():
+                backup_path(dest)          # 覆盖前先备份当前内容
+            shutil.copy2(src, dest)
+            done.append(v.get("name"))
+        except Exception as e:
+            failed.append(f"{v.get('name')}: {e}")
+
+    if not done:
+        return False, "恢复失败：" + "；".join(failed[:5])
+    msg = f"已恢复 {len(done)} 个文件：{', '.join(done)}"
+    if failed:
+        msg += f"；{len(failed)} 个失败"
+    log(f"restore_backup {bid}: {done}")
+    return True, msg
 
 
 def log(line: str):
@@ -2546,6 +2668,7 @@ ACTIONS = {
     "mcp_remove": act_mcp_remove,
     "mcp_dedup": act_mcp_dedup,
     "verify_mcp": act_verify_mcp,
+    "restore_backup": act_restore_backup,
     "mcp_sync": act_mcp_sync,
     "set_agents": act_set_agents,
     "agent_add": act_agent_add,
