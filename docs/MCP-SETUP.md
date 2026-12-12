@@ -56,6 +56,7 @@ which python     # macOS / Linux
 | **Cline**（VS Code 扩展） | Win: `%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json` |
 | **Roo Code**（VS Code 扩展） | Win: `%APPDATA%\Code\User\globalStorage\rooveterinaryinc.roo-cline\settings\mcp_settings.json` |
 | **VS Code Copilot** | 工作区 `.vscode/mcp.json`，或用户设置里 `mcp.servers` |
+| **Antigravity**（Google） | Win: `%APPDATA%\antigravity\User\mcp.json`<br>mac: `~/Library/Application Support/antigravity/User/mcp.json` |
 
 > Cline / Roo / Windsurf 也可以直接在应用内的 MCP 设置界面里添加，不用手改文件。
 

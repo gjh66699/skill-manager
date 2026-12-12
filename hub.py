@@ -547,6 +547,9 @@ def _known_locations():
         ("claude-desktop", "Claude Desktop",
          Path(appdata) / "Claude" if appdata else None,
          "claude_desktop_config.json"),
+        # Google Antigravity（VS Code fork，用户级 MCP 在 User/mcp.json）
+        ("antigravity", "Antigravity",
+         Path(appdata) / "antigravity" if appdata else None, "User/mcp.json"),
         # Windsurf（原 Codeium）
         ("windsurf", "Windsurf", HOME / ".codeium" / "windsurf", "mcp_config.json"),
         ("windsurf2", "Windsurf", HOME / ".windsurf", None),
