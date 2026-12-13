@@ -31,7 +31,9 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="repla
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hub  # noqa: E402
 
-PROTOCOL = "2024-11-05"
+# 工具 annotations 是 2025-06-18 引入的，声明旧版本会让客户端忽略它们
+PROTOCOL = "2025-06-18"
+SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
 SERVER_INFO = {"name": "skill-manager", "version": "1.0.0"}
 
 
@@ -533,9 +535,12 @@ def handle(msg):
     mid = msg.get("id")
 
     if method == "initialize":
+        # 按 MCP 规范协商：客户端要的版本支持就用它，否则回落到我们支持的最高版本
+        requested = (msg.get("params") or {}).get("protocolVersion")
+        agreed = requested if requested in SUPPORTED_PROTOCOLS else PROTOCOL
         return {"jsonrpc": "2.0", "id": mid, "result": {
-            "protocolVersion": PROTOCOL,
-            "capabilities": {"tools": {}},
+            "protocolVersion": agreed,
+            "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": SERVER_INFO,
         }}
 
