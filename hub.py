@@ -519,7 +519,8 @@ def act_agent_add(payload):
 
 
 def act_agent_remove(payload):
-    aid = (payload.get("agent") or "").strip()
+    # 兼容两种写法：前端/MCP 用 agent，手写调用常写 id
+    aid = (payload.get("agent") or payload.get("id") or "").strip()
     items = load_custom_agents()
     kept = [x for x in items if x["id"] != aid]
     if len(kept) == len(items):
