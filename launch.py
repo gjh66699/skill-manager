@@ -26,6 +26,19 @@ def port_open(port=PORT, timeout=0.35):
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+def service_ok(timeout=1.5):
+    """端口能连上不代表服务活着 —— 进程刚退出时端口会残留 TIME_WAIT，
+       这时 port_open() 仍为 True。必须真正请求一次健康检查。"""
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/health",
+                                    timeout=timeout) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def notify_error(msg):
     """无控制台环境下的错误提示"""
     try:
@@ -43,7 +56,7 @@ def main():
     # --silent：只确保服务在跑，不打开浏览器（开机自启用）
     silent = "--silent" in sys.argv
 
-    if port_open():
+    if service_ok():
         if not silent:
             webbrowser.open(URL)
         return
@@ -75,7 +88,7 @@ def main():
 
     # 等到端口就绪，最多 20 秒
     for _ in range(80):
-        if port_open():
+        if service_ok():
             if not silent:
                 webbrowser.open(URL)
             return
