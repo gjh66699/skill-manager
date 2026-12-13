@@ -1721,7 +1721,10 @@ def _toml_block(server, cfg):
         lines.append("")
         lines.append(f"[mcp_servers.{server}.env]")
         for k, v in env.items():
-            lines.append(f"{_toml_str(k).strip('"')} = {_toml_str(v)}")
+            # 先取出来再拼：f-string 里嵌套同为双引号的表达式是 3.12+ 语法（PEP 701），
+            # 3.11 会直接 SyntaxError，整个模块都导入不了。
+            key_toml = _toml_str(k).strip('"')
+            lines.append(f"{key_toml} = {_toml_str(v)}")
     return "\n".join(lines)
 
 
