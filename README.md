@@ -8,11 +8,20 @@
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
 [![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
+[![test](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml)
 [![Stars](https://img.shields.io/github/stars/gjh66699/skill-manager?style=social)](https://github.com/gjh66699/skill-manager/stargazers)
 
 [English](#english) · [中文](#中文)
 
 <img src="docs/dashboard.png" alt="Skill Manager dashboard" width="100%">
+
+```bash
+git clone https://github.com/gjh66699/skill-manager.git
+cd skill-manager
+python hub.py            # → http://127.0.0.1:8899
+```
+
+Python 3.8+ · zero dependencies · runs entirely on your machine
 
 </div>
 
@@ -128,18 +137,32 @@ Destructive tools say so in their description. Deleting a skill **moves it to a 
 
 ## Supported agents
 
-| Config format | Agents |
-|---|---|
-| `mcp.json` | WorkBuddy, CodeBuddy, Cursor, Factory, CommandCode, Qoder |
-| `settings.json` (mixed config, only `mcpServers` is touched) | Qoder, Qoder CN, Qwen |
-| `~/.claude.json` (home root, not `~/.claude/`) | Claude Code |
-| `mcp-config.json` | Copilot |
-| `config.toml` | Codex — read-only, sync is skipped with a note |
+**26 agents, one panel.** Every one below was auto-detected on the machine this was built on:
 
-Agents are **auto-detected** by inspecting file **contents** (not fixed filenames): any `.json` / `.jsonc` / `.toml` / `.yaml`
-containing `mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is recognized, plus a table of known
-non-standard locations (Claude Desktop, Windsurf, Cline, Roo, Kiro, Amp…). See [docs/MCP-SETUP.md](docs/MCP-SETUP.md)
-for the full list of 25+ agents. Use **Add Agent** for anything outside that coverage.
+`WorkBuddy` `WorkBuddy AI` `CodeBuddy` `Cursor` `Claude Code` `Codex` `Qoder` `Qoder CN`
+`Qoder Work` `Trae` `Trae CN` `Copilot` `Gemini CLI` `Qwen Code` `OpenCode` `Factory Droid`
+`Junie` `Mavis` `Antigravity` `minimax` `StepCode` `ZCode` `dsh` `.agents` `qoderworkcn` · plus Claude Desktop, Windsurf, Zed, Kiro, Cline, Roo, Continue, Goose, Amp
+
+Detection inspects file **contents**, not fixed filenames — any config holding
+`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is recognized,
+wherever it lives. Skills are found by locating `skills/` directories.
+
+| Format | Agents | Auto-sync |
+|---|---|---|
+| `mcpServers` in `.json` | most | ✅ |
+| JSONC (comments + trailing commas) | OpenCode | ✅ |
+| `[mcp_servers]` in TOML | Codex | ✅ |
+| `servers` key | Antigravity | ✅ |
+| `type: "local"` + required `tools` | Copilot | ✅ |
+| YAML `extensions` | Goose | manual |
+
+Writing to TOML is validated by re-parsing the whole file with `tomllib` before it lands.
+Every write is backed up first. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-paste
+snippets per format.
+
+> **One caveat:** Electron-based apps (Antigravity) use Node's `Dirent.isDirectory()`, which
+> returns `false` for junctions — so those agents get **real copies** instead of links.
+> Everything else uses zero-cost junctions.
 
 ## Safety
 
