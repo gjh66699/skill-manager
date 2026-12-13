@@ -2810,11 +2810,22 @@ def make_handler():
                         ctype = {".png": "image/png", ".svg": "image/svg+xml",
                                  ".ico": "image/x-icon", ".jpg": "image/jpeg",
                                  ".jpeg": "image/jpeg"}.get(fp.suffix.lower(), "application/octet-stream")
+                        # 图标会随项目更新而变化，用 mtime+size 做 ETag：
+                        # 没变就 304（不重复传），变了立刻生效，不会像 max-age 那样卡住旧图
+                        st = fp.stat()
+                        etag = f'"ic-{int(st.st_mtime)}-{st.st_size}"'
+                        if self.headers.get("If-None-Match") == etag:
+                            self.send_response(304)
+                            self.send_header("ETag", etag)
+                            self.send_header("Cache-Control", "no-cache")
+                            self.end_headers()
+                            return
                         data = fp.read_bytes()
                         self.send_response(200)
                         self.send_header("Content-Type", ctype)
                         self.send_header("Content-Length", str(len(data)))
-                        self.send_header("Cache-Control", "max-age=300")
+                        self.send_header("ETag", etag)
+                        self.send_header("Cache-Control", "no-cache")
                         self.end_headers()
                         self.wfile.write(data)
                         return
