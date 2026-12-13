@@ -28,6 +28,9 @@ from pathlib import Path
 
 HOME = Path.home()
 HUB_DIR = Path(__file__).resolve().parent
+# Windows 下所有子进程都不弹控制台窗口
+_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
 ICON_DIR = HUB_DIR / "icons"
 BACKUP_DIR = HUB_DIR / "backup"
 LOG_DIR = HUB_DIR / "logs"
@@ -374,6 +377,12 @@ def _yaml_has_mcp(p: Path) -> bool:
     return False
 
 
+# 已被 known_locations 明确认领的文件，其它 agent 不再重复识别
+_CLAIMED_MCP = {
+    str((HOME / ".gemini" / "config" / "mcp_config.json").resolve()).lower(),
+}
+
+
 def detect_mcp_files(root: Path):
     """返回 [(路径, 格式)]。路径可能是相对 root 的，也可能是绝对路径。
        不依赖固定文件名 —— 按内容判断，所以任何 agent 的命名风格都能认出来。"""
@@ -384,6 +393,11 @@ def detect_mcp_files(root: Path):
         key = str(path)
         if key in seen:
             return
+        try:
+            if str(Path(key).resolve()).lower() in _CLAIMED_MCP:
+                return
+        except OSError:
+            pass
         seen.add(key)
         hits.append((key if path.is_absolute() else path.name, fmt))
 
@@ -548,9 +562,11 @@ def _known_locations():
         ("claude-desktop", "Claude Desktop",
          Path(appdata) / "Claude" if appdata else None,
          "claude_desktop_config.json"),
-        # Google Antigravity（VS Code fork，用户级 MCP 在 User/mcp.json）
-        ("antigravity", "Antigravity",
-         Path(appdata) / "antigravity" if appdata else None, "User/mcp.json"),
+        # Google Antigravity —— 复用 ~/.gemini 作为配置根
+        #   skills: ~/.gemini/antigravity/skills
+        #   mcp   : ~/.gemini/config/mcp_config.json（在上一级，用 .. 表达）
+        ("antigravity", "Antigravity", HOME / ".gemini" / "antigravity",
+         "../config/mcp_config.json"),
         # Windsurf（原 Codeium）
         ("windsurf", "Windsurf", HOME / ".codeium" / "windsurf", "mcp_config.json"),
         ("windsurf2", "Windsurf", HOME / ".windsurf", None),
@@ -824,19 +840,22 @@ def discover_agents():
             continue
         mf = []
         if kfile:
-            fpath = root / kfile
+            fpath = (root / kfile).resolve()
             if fpath.is_file():
                 fmt = "toml" if fpath.suffix.lower() == ".toml" else \
                       "yaml" if fpath.suffix.lower() in (".yaml", ".yml") else "json"
-                mf.append((kfile, fmt))
+                mf.append((str(fpath), fmt))
         if not mf:
             mf = detect_mcp_files(root)
         if not mf:
             continue
+        ksd = root / "skills" if (root / "skills").is_dir() else None
+        if ksd is None and _looks_like_skills_dir(root):
+            ksd = root
         agents.append({
             "id": kid, "label": label, "root": str(root),
-            "skills_dir": None, "mcp_files": mf,
-            "plugins_dir": None,
+            "skills_dir": str(ksd) if ksd else None, "mcp_files": mf,
+            "plugins_dir": str(root / "plugins") if (root / "plugins").is_dir() else None,
         })
         seen.add(kid)
 
@@ -1423,7 +1442,7 @@ def make_junction(link: Path, target: Path):
         raise ValueError(f"目标位置已存在: {link}")
     if os.name == "nt":
         r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
-                           capture_output=True)
+                           capture_output=True, creationflags=_NO_WINDOW)
         if r.returncode != 0:
             err = r.stderr.decode("gbk", "ignore") or r.stdout.decode("gbk", "ignore")
             raise RuntimeError(f"mklink 失败: {err.strip()}")
@@ -2366,7 +2385,8 @@ chord-flower-setup/assets/
 def git_run(args, cwd=None, timeout=180):
     cwd = str(cwd or central_skills_dir())
     try:
-        r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True, timeout=timeout)
+        r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True,
+                           timeout=timeout, creationflags=_NO_WINDOW)
     except subprocess.TimeoutExpired:
         return 124, "", "git 命令超时"
     except FileNotFoundError:
