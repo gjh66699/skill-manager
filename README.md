@@ -31,7 +31,7 @@ Python 3.11+ · zero dependencies · runs entirely on your machine
 
 ## The problem
 
-You have WorkBuddy, Codex, Cursor, Claude Code, Qoder, Trae installed. Each one keeps its own `skills/` folder.
+You have WorkBuddy, Codex, Cursor, Claude Code, Qoder, Trae — whatever. Each one keeps its own `skills/` folder.
 
 - Install a skill once → it's **not** available to the others
 - Same skill copied 5 times → disk bloat, version drift
@@ -49,7 +49,7 @@ Every agent's `skills/` directory becomes a **junction** pointing at one central
                     └──────────┬───────────┘
               ┌───────────────┼───────────────┐
               ↓               ↓               ↓
-        ~/.workbuddy      ~/.codex        ~/.cursor     … 24 agents
+        ~/.workbuddy      ~/.codex        ~/.cursor     … any agent
           /skills          /skills         /skills
 ```
 
@@ -137,28 +137,34 @@ Destructive tools say so in their description. Deleting a skill **moves it to a 
 
 ## Supported agents
 
-**26 agents, one panel.** Every one below was auto-detected on the machine this was built on:
+**Any agent — there is no fixed list.**
+
+Detection reads config file **contents**, not filenames. Anything holding
+`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is picked up,
+wherever it lives; skills are found by locating `skills/` directories.
+
+Your agent missing from the list below? **Add Agent** takes any path — it probes the
+directory, reports what it found, and starts managing it. No allowlist, no code change.
+
+26 agents were auto-detected on the machine this was built on:
 
 `WorkBuddy` `WorkBuddy AI` `CodeBuddy` `Cursor` `Claude Code` `Codex` `Qoder` `Qoder CN`
 `Qoder Work` `Trae` `Trae CN` `Copilot` `Gemini CLI` `Qwen Code` `OpenCode` `Factory Droid`
-`Junie` `Mavis` `Antigravity` `minimax` `StepCode` `ZCode` `dsh` `.agents` `qoderworkcn` · plus Claude Desktop, Windsurf, Zed, Kiro, Cline, Roo, Continue, Goose, Amp
+`Junie` `Mavis` `Antigravity` `minimax` `StepCode` `ZCode` `dsh` `.agents` `qoderworkcn`
+· plus Claude Desktop, Windsurf, Zed, Kiro, Cline, Roo, Continue, Goose, Amp
 
-Detection inspects file **contents**, not fixed filenames — any config holding
-`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` is recognized,
-wherever it lives. Skills are found by locating `skills/` directories.
+| Config dialect | Auto-sync |
+|---|---|
+| `mcpServers` in `.json` | ✅ |
+| JSONC (comments + trailing commas) | ✅ |
+| `[mcp_servers]` in TOML | ✅ |
+| `servers` key | ✅ |
+| `type: "local"` + required `tools` | ✅ |
+| YAML `extensions` | manual |
 
-| Format | Agents | Auto-sync |
-|---|---|---|
-| `mcpServers` in `.json` | most | ✅ |
-| JSONC (comments + trailing commas) | OpenCode | ✅ |
-| `[mcp_servers]` in TOML | Codex | ✅ |
-| `servers` key | Antigravity | ✅ |
-| `type: "local"` + required `tools` | Copilot | ✅ |
-| YAML `extensions` | Goose | manual |
-
-Writing to TOML is validated by re-parsing the whole file with `tomllib` before it lands.
-Every write is backed up first. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-paste
-snippets per format.
+TOML writes are validated by re-parsing the whole file with `tomllib` before they land.
+Every write is backed up first — with a manifest recording the original path, so any single
+file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-paste snippets.
 
 > **One caveat:** Electron-based apps (Antigravity) use Node's `Dirent.isDirectory()`, which
 > returns `false` for junctions — so those agents get **real copies** instead of links.
@@ -291,20 +297,29 @@ python hub.py --port 8899 --central "D:\my-skills"
 Zed 的 `context_servers`、OpenCode 的 `mcp` + 数组 command、Copilot 的 `type: local` + 必填 `tools`、
 Codex 的 TOML、Goose 的 YAML。
 
-### 支持的 agent 配置格式
+### 支持的 agent（不维护固定名单）
 
-| 配置 | agent |
+agent 是**自动探测**的，按**文件内容**判断而非固定文件名：任何配置里只要含
+`mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` 就认，
+skill 按 `skills/` 目录识别。
+
+**名单里没有你的 agent？** 用「添加 Agent」填任意路径 —— 先探测目录、报告找到什么，
+再纳入管理。不需要改代码，也没有白名单。
+
+| 配置方言 | 自动同步 |
 |---|---|
-| `mcp.json` | WorkBuddy、CodeBuddy、Cursor、Factory、CommandCode、Qoder |
-| `settings.json`（混有其它配置，只改 `mcpServers`） | Qoder、Qoder CN、Qwen |
-| `~/.claude.json`（在家目录根，不在 `.claude/` 里） | Claude Code |
-| `mcp-config.json` | Copilot |
-| `config.toml` | Codex — 只读，同步会跳过并提示手改 |
+| `.json` 里的 `mcpServers` | ✅ |
+| JSONC（带注释、尾逗号） | ✅ |
+| TOML 的 `[mcp_servers]` | ✅ |
+| `servers` 键 | ✅ |
+| `type: "local"` + 必填 `tools` | ✅ |
+| YAML `extensions` | 手动 |
 
-agent 是**自动探测**的，而且按**文件内容**判断（不依赖固定文件名）：任何 `.json` / `.jsonc` / `.toml` / `.yaml`
-里只要含 `mcpServers` / `mcp_servers` / `mcp` / `context_servers` / `extensions` 就认。另外内置了一张
-非标准位置的对照表（Claude Desktop、Windsurf、Cline、Roo、Kiro、Amp…）。
-完整清单见 **[docs/MCP-SETUP.md](docs/MCP-SETUP.md)**（25+ 个 agent）。超出范围的用「添加 Agent」手动登记。
+写 TOML 前会用 `tomllib` 重新解析整个文件验证，确认能读回来才落盘。
+每次写入都先备份并记录原始路径，可以单文件回滚。各格式的照抄样例见
+[docs/MCP-SETUP.md](docs/MCP-SETUP.md)。
+
+> 本机构建时自动探测到 26 个 agent —— 这只是「这台机器装了哪些」，不是能力上限。
 
 ### 安全
 
