@@ -106,6 +106,14 @@ python hub.py --port 8899 --central "D:\my-skills"
 }
 ```
 
+Every tool declares MCP `annotations` (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`),
+so an agent can tell a query from an irreversible write before calling it:
+**9 read-only · 13 destructive · 4 networked · 6 additive**.
+
+```bash
+python -m unittest discover -s tests -v    # self-check the tool schema
+```
+
 | Category | Tools |
 |---|---|
 | Query | `hub_overview` `list_agents` `list_skills` `agent_skills` `mcp_list` `git_status` |
@@ -195,6 +203,14 @@ for the full list of 25+ agents. Use **Add Agent** for anything outside that cov
 - **GitHub 备份** — 写操作自动 commit，后台推送
 
 **MCP Server（32 个工具）**
+
+每个工具都声明了 MCP `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），
+agent 调用前就能分清哪些是查询、哪些会改磁盘且不可逆：
+**9 个只读 · 13 个破坏性 · 4 个联网 · 6 个新增**。
+
+```bash
+python -m unittest discover -s tests -v    # 自检工具定义
+```
 
 让 agent 直接管理，不需要打开面板，也不依赖 HTTP 服务常驻。直接 `import hub.py` 复用函数。
 
