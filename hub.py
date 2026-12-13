@@ -1436,6 +1436,40 @@ def get_agent(aid):
     raise ValueError(f"未识别到 agent: {aid}")
 
 
+# 这些 agent 的 skill 加载器用 Node 的 Dirent.isDirectory() 过滤目录，
+# 而 junction/symlink 在那里 isSymbolicLink()=true、isDirectory()=false，
+# 会被直接跳过。对它们只能用实体复制。
+COPY_MOUNT_AGENTS = {"antigravity", "antigravity-cli"}
+
+
+def make_copy(src: Path, dst: Path):
+    """实体复制一个 skill 目录（成本是占空间，且中心库更新后需重新同步）"""
+    if dst.exists() or dst.is_symlink():
+        raise ValueError(f"目标位置已存在: {dst}")
+    shutil.copytree(src, dst, symlinks=False)
+
+
+def _is_link(p: Path) -> bool:
+    """判断是否 junction / symlink（两者都不能用 rmtree 递归删除）"""
+    if p.is_symlink():
+        return True
+    if os.name == "nt" and p.exists():
+        try:
+            import stat as _st
+            return bool(os.lstat(p).st_file_attributes & _st.FILE_ATTRIBUTE_REPARSE_POINT)
+        except (OSError, AttributeError):
+            return False
+    return False
+
+
+def safe_rm_mount(p: Path):
+    """删除挂载点：链接只删链接本身，实体目录才递归"""
+    if _is_link(p):
+        p.rmdir()
+    else:
+        shutil.rmtree(p)
+
+
 def make_junction(link: Path, target: Path):
     """用 mklink /J 建目录联接（不需要管理员）"""
     if link.exists() or link.is_symlink():
@@ -2133,20 +2167,31 @@ def act_skill_distribute(payload):
         if not sd:
             continue
         p = Path(sd)
-        if _is_whole_linked(p):
+        need_copy = a["id"] in COPY_MOUNT_AGENTS
+        if _is_whole_linked(p) and not need_copy:
             continue
         added = 0
+        swapped = 0
         for n in names:
             dst = p / n
-            if os.path.lexists(dst):
-                continue
             try:
-                make_junction(dst, cen / n)
+                if os.path.lexists(dst):
+                    # 对不认链接的 agent：把旧的 junction 换成实体目录
+                    if need_copy and _is_link(dst):
+                        safe_rm_mount(dst)
+                        make_copy(cen / n, dst)
+                        added += 1
+                        swapped += 1
+                    continue
+                if need_copy:
+                    make_copy(cen / n, dst)
+                else:
+                    make_junction(dst, cen / n)
                 added += 1
             except Exception as e:
                 fail.append(f"{a['id']}/{n}: {e}")
         if added:
-            touched.append(f"{a['id']}(+{added})")
+            touched.append(f"{a['id']}(+{added}{',换实体' + str(swapped) if swapped else ''})")
         total += added
     log(f"skill_distribute 补 {total} 个挂载点: {','.join(touched[:8])}")
     if total == 0:
