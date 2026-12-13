@@ -5,7 +5,7 @@
 **One skill library for every AI coding agent on your machine.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
 [![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
 [![test](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml)
@@ -21,7 +21,7 @@ cd skill-manager
 python hub.py            # → http://127.0.0.1:8899
 ```
 
-Python 3.8+ · zero dependencies · runs entirely on your machine
+Python 3.11+ · zero dependencies · runs entirely on your machine
 
 </div>
 
@@ -86,7 +86,7 @@ Let your agent manage everything by itself. No dashboard needed, no HTTP service
 
 ## Install
 
-Python 3.8+. **Zero third-party dependencies** — the MCP server speaks the stdio protocol directly.
+Python 3.11+. **Zero third-party dependencies** — the MCP server speaks the stdio protocol directly.
 
 ```bash
 git clone https://github.com/gjh66699/skill-manager.git
@@ -244,7 +244,7 @@ python -m unittest discover -s tests -v    # 自检工具定义
 
 ### 安装
 
-需要 Python 3.8+，**零第三方依赖**。
+需要 Python 3.11+，**零第三方依赖**。
 
 ```bash
 git clone https://github.com/gjh66699/skill-manager.git
