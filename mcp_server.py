@@ -219,6 +219,65 @@ TOOLS = [
       "清理 git 里残留的死链记录（文件已不在磁盘上）。"),
 ]
 
+# ---------------------------------------------------------------- 工具行为标注
+# MCP 规范要求工具声明 annotations，OpenAI 插件目录也强制要求
+# readOnlyHint / destructiveHint / openWorldHint 显式取值。
+# 关键作用：让调用方知道哪些工具会改磁盘、哪些只是查询 —— 破坏性操作不该被随手调用。
+# 格式：name -> (readOnly, destructive, idempotent, openWorld)
+_TOOL_ANN = {
+    # ---- 纯查询：不改任何东西 ----
+    "hub_overview":        (True,  False, True,  False),
+    "list_agents":         (True,  False, True,  False),
+    "list_skills":         (True,  False, True,  False),
+    "agent_skills":        (True,  False, True,  False),
+    "diagnose":            (True,  False, True,  False),
+    "scan_path":           (True,  False, True,  False),
+    "mcp_list":            (True,  False, True,  False),
+    "agent_probe":         (True,  False, True,  False),
+    "git_status":          (True,  False, True,  False),
+
+    # ---- 新增/补齐：只往空位放东西，幂等 ----
+    "import_skill":        (False, False, False, False),
+    "mount_skill":         (False, False, True,  False),
+    "link_skill":          (False, False, True,  False),
+    "distribute_skills":   (False, False, True,  False),
+    "mcp_sync":            (False, False, True,  False),
+    "agent_add":           (False, False, True,  False),
+
+    # ---- 破坏性：删链接、删配置、改结构，执行前要确认 ----
+    "unlink_skill":        (False, True,  True,  False),
+    "link_agent_skills":   (False, True,  True,  False),
+    "adopt_skill":         (False, True,  False, False),
+    "adopt_agent_skills":  (False, True,  False, False),
+    "purge_broken_links":  (False, True,  True,  False),
+    "remove_skill":        (False, True,  True,  False),
+    "set_agent_skills":    (False, True,  True,  False),
+    "set_agents":          (False, True,  True,  False),
+    "mcp_remove":          (False, True,  True,  False),
+    "agent_remove":        (False, True,  True,  False),
+    "agents_reset":        (False, True,  True,  False),
+    "agent_cleanup":       (False, True,  True,  False),
+    "git_ignore_broken":   (False, True,  True,  False),
+
+    # ---- 涉及网络：会跟 GitHub 通信 ----
+    "git_backup":          (False, False, False, True),
+    "git_init":            (False, False, False, True),
+    "git_set_remote":      (False, False, False, True),
+    "git_pull":            (False, False, False, True),
+}
+
+for _t in TOOLS:
+    _a = _TOOL_ANN.get(_t["name"])
+    if _a:
+        _ro, _de, _idem, _ow = _a
+        _t["annotations"] = {
+            "readOnlyHint": _ro,
+            "destructiveHint": _de,
+            "idempotentHint": _idem,
+            "openWorldHint": _ow,
+        }
+
+
 
 # ---------------------------- 具体实现 ----------------------------
 
