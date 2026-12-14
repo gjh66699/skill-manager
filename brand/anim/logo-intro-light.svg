@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sm_intro_l_gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD038"/>
+      <stop offset="1" stop-color="#DF8400"/>
+    </linearGradient>
+    <linearGradient id="sm_intro_l_sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="sm_intro_l_clip">
+      <polygon points="32,8.5 56.5,20.75 32,33 7.5,20.75"/>
+    </clipPath>
+    <style>
+      .sm_intro_l_l1 { animation: sm_intro_l_rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      .sm_intro_l_l2 { animation: sm_intro_l_rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.13s both; }
+      .sm_intro_l_l3 { transform-box: fill-box; transform-origin: center; animation: sm_intro_l_drop 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both; }
+      .sm_intro_l_sh { animation: sm_intro_l_sw 0.55s ease-out 0.65s both; }
+      @keyframes sm_intro_l_rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes sm_intro_l_drop { from { opacity: 0; transform: translateY(-9px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      @keyframes sm_intro_l_sw { from { transform: translateX(-22px); } to { transform: translateX(76px); } }
+      @media (prefers-reduced-motion: reduce) { .sm_intro_l_l1, .sm_intro_l_l2, .sm_intro_l_l3, .sm_intro_l_sh { animation: none; opacity: 1; } .sm_intro_l_sh { display: none; } }
+    </style>
+  </defs>
+  <g class="sm_intro_l_l1"><path d="M9 43L32 54.5L55 43" stroke="#0A0A0A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g class="sm_intro_l_l2"><path d="M9 31.5L32 43L55 31.5" stroke="#0A0A0A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g class="sm_intro_l_l3">
+    <polygon points="32,8.5 56.5,20.75 32,33 7.5,20.75" fill="url(#sm_intro_l_gold)" stroke="url(#sm_intro_l_gold)" stroke-width="2.5" stroke-linejoin="round"/>
+    <g clip-path="url(#sm_intro_l_clip)"><g class="sm_intro_l_sh"><rect x="0" y="0" width="22" height="40" fill="url(#sm_intro_l_sheen)" transform="skewX(-24)"/></g></g>
+  </g>
+</svg>

@@ -2782,6 +2782,11 @@ def make_handler():
                 if not UI_FILE.is_file():
                     return self._send(500, "ui/index.html 缺失", "text/plain; charset=utf-8")
                 return self._send(200, UI_FILE.read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            if path == "/three.min.js":
+                fp = UI_FILE.parent / "three.min.js"
+                if fp.is_file():
+                    return self._send(200, fp.read_bytes(), "application/javascript; charset=utf-8")
+                return self._send(404, {"error": "three.min.js 缺失"})
             if path == "/api/state":
                 try:
                     return self._send(200, scan())
@@ -2802,6 +2807,35 @@ def make_handler():
                 except Exception:
                     pass
                 return self._send(404, {"error": "not found"})
+            if path.startswith("/brand/"):
+                # 品牌资产（logo/favicon/动效 SVG），支持子目录，限制在 brand/ 内
+                rel = urllib.parse.unquote(path[len("/brand/"):])
+                base = (ICONS_DIR.parent / "brand").resolve()
+                fp = base / rel
+                try:
+                    if fp.is_file() and fp.resolve().is_relative_to(base):
+                        ctype = {".png": "image/png", ".svg": "image/svg+xml",
+                                 ".ico": "image/x-icon"}.get(fp.suffix.lower(), "application/octet-stream")
+                        st = fp.stat()
+                        etag = f'"br-{int(st.st_mtime)}-{st.st_size}"'
+                        if self.headers.get("If-None-Match") == etag:
+                            self.send_response(304)
+                            self.send_header("ETag", etag)
+                            self.send_header("Cache-Control", "no-cache")
+                            self.end_headers()
+                            return
+                        data = fp.read_bytes()
+                        self.send_response(200)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("ETag", etag)
+                        self.send_header("Cache-Control", "no-cache")
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+                except Exception:
+                    pass
+                return self._send(404, {"error": "brand asset not found"})
             if path.startswith("/icons/"):
                 fn = path.split("/")[-1]
                 fp = ICONS_DIR / fn

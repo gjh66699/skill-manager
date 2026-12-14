@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Skill Manager · 统一 skill 库</title>
+<link rel="icon" type="image/svg+xml" href="/brand/icons/favicon.svg">
+<link rel="icon" type="image/x-icon" href="/brand/icons/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/brand/png/light/logo-light-180.png">
 <style>
 /* ============================================================
    Skill Manager · "Hub & Spoke" design language
@@ -59,8 +62,11 @@ body{
   position:sticky;top:0;height:100vh;
 }
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
-.brand .mark{width:30px;height:30px;flex-shrink:0;transition:transform .4s var(--ease)}
-.brand:hover .mark{transform:rotate(90deg)}
+.brand .mark{width:30px;height:30px;flex-shrink:0}
+/* 品牌 hover：展开 + 扫光的触发器挂在整个 Logo 容器上，悬停文字也会联动（SVG 内部 :hover 保留） */
+.brand:hover .sm_hover_d_l1{transform:translateY(2.4px)}
+.brand:hover .sm_hover_d_l3{transform:translateY(-3.4px) scale(1.03)}
+.brand:hover .sm_hover_d_sh{transform:translateX(76px);transition:transform .55s ease-out .06s}
 .brand .t1{font-size:13.5px;font-weight:600;letter-spacing:.3px}
 .brand .t2{font-size:9.5px;color:var(--ink4);letter-spacing:1px;text-transform:uppercase;margin-top:-1px}
 
@@ -453,6 +459,11 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
   animation:maskIn .2s var(--ease-io) both;
 }
 .mask.on{display:grid}
+#boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--bg);transition:opacity .35s}
+#boot.off{opacity:0;pointer-events:none}
+.boot-in{text-align:center}
+.boot-t{margin-top:12px;color:var(--ink3);font-size:10px;letter-spacing:3px}
+@media (prefers-reduced-motion:reduce){#boot{transition:none}}
 @keyframes maskIn{from{opacity:0}to{opacity:1}}
 .modal{
   background:var(--s1);border:1px solid var(--line2);border-radius:14px;
@@ -772,11 +783,35 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 
   <aside class="side">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 28 28" fill="none">
-        <rect width="28" height="28" rx="7" fill="#fff"/>
-        <path d="M8.2 9.4h11.6M8.2 14h11.6M8.2 18.6h7.2" stroke="#000"
-              stroke-width="2.1" stroke-linecap="round"/>
-        <circle cx="20.4" cy="18.6" r="1.9" fill="#000"/>
+      <svg xmlns="http://www.w3.org/2000/svg" class="mark sm_hover_d_root" viewBox="0 0 64 64" fill="none" aria-label="Skills Manager">
+        <defs>
+          <linearGradient id="sm_hover_d_gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#FFD038"/>
+            <stop offset="1" stop-color="#DF8400"/>
+          </linearGradient>
+          <linearGradient id="sm_hover_d_sheen" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.48"/>
+            <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+          </linearGradient>
+          <clipPath id="sm_hover_d_clip">
+            <polygon points="32,8.5 56.5,20.75 32,33 7.5,20.75"/>
+          </clipPath>
+          <style>
+            .sm_hover_d_l1, .sm_hover_d_l2, .sm_hover_d_l3 { transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1); transform-box: fill-box; transform-origin: center; }
+            .sm_hover_d_sh { transform: translateX(-22px); }
+            .sm_hover_d_root:hover .sm_hover_d_l1 { transform: translateY(2.4px); }
+            .sm_hover_d_root:hover .sm_hover_d_l3 { transform: translateY(-3.4px) scale(1.03); }
+            .sm_hover_d_root:hover .sm_hover_d_sh { transform: translateX(76px); transition: transform 0.55s ease-out 0.06s; }
+            @media (prefers-reduced-motion: reduce) { .sm_hover_d_l1, .sm_hover_d_l2, .sm_hover_d_l3, .sm_hover_d_sh { transition: none; } }
+          </style>
+        </defs>
+        <g class="sm_hover_d_l1"><path d="M9 43L32 54.5L55 43" stroke="#FAFAFA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="sm_hover_d_l2"><path d="M9 31.5L32 43L55 31.5" stroke="#FAFAFA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g class="sm_hover_d_l3">
+          <polygon points="32,8.5 56.5,20.75 32,33 7.5,20.75" fill="url(#sm_hover_d_gold)" stroke="url(#sm_hover_d_gold)" stroke-width="2.5" stroke-linejoin="round"/>
+          <g clip-path="url(#sm_hover_d_clip)"><g class="sm_hover_d_sh"><rect x="0" y="0" width="22" height="40" fill="url(#sm_hover_d_sheen)" transform="skewX(-24)"/></g></g>
+        </g>
       </svg>
       <div>
         <div class="tx1">Skill Manager</div>
@@ -886,6 +921,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 </div>
 
 <div id="toast"><span class="i"></span><span class="m"></span></div>
+<div id="boot"><div class="boot-in"><img src="/brand/anim/logo-intro-dark.svg" width="56" height="56" alt="Skills Manager"><div class="boot-t">SKILLS MANAGER</div></div></div>
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
 <script src="three.min.js"></script>
@@ -893,6 +929,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 let S = null, G = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LOGO_LOADING = '<img src="/brand/anim/logo-loading-dark.svg" alt="" style="width:24px;height:24px;vertical-align:-7px;margin-right:8px">';
 
 /* ---------------- data ---------------- */
 async function load(showToast){
@@ -908,6 +945,8 @@ async function load(showToast){
     toast('bad', '无法连接到后端：' + e.message);
   }finally{
     $('#rescan').disabled = false; $('#rescan').textContent = '重新扫描';
+    const boot = $('#boot');
+    if (boot){ boot.classList.add('off'); setTimeout(() => boot.remove(), 400); }
   }
 }
 
@@ -2372,7 +2411,7 @@ function openScan(prefill){
 async function doScan(){
   const p = ($('#scan-path').value || '').trim();
   if (!p) { toast('bad', '请填目录'); return; }
-  $('#scan-out').innerHTML = `<div style="font-size:12px;color:var(--ink3)">扫描中…</div>`;
+  $('#scan-out').innerHTML = `<div style="font-size:12px;color:var(--ink3)">${LOGO_LOADING}扫描中…</div>`;
   try{
     const r = await fetch('/api/scan-path?depth=3&path=' + encodeURIComponent(p));
     const j = await r.json();
@@ -2896,7 +2935,7 @@ async function doRestore(id, keys){
 }
 
 async function openDocs(){
-  openModal('MCP 配置指南', '<div style="color:var(--ink3);font-size:12px">加载中…</div>',
+  openModal('MCP 配置指南', `<div style="color:var(--ink3);font-size:12px">${LOGO_LOADING}加载中…</div>`,
     [{label:'关闭', cls:'ghost', fn:closeModal}]);
   try{
     const r = await fetch('/docs/MCP-SETUP.md');
@@ -3167,7 +3206,7 @@ function renderGit(){
 
     <div class="sect">
       <div class="sect-h"><h2>最近提交</h2></div>
-      <div id="git-log" style="font-size:12px;color:var(--ink3)">加载中…</div>
+      <div id="git-log" style="font-size:12px;color:var(--ink3)">${LOGO_LOADING}加载中…</div>
     </div>`;
   loadGitLog();
 }

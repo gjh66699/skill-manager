@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD038"/>
+      <stop offset="1" stop-color="#DF8400"/>
+    </linearGradient>
+    <style>
+      .base { stroke: #0A0A0A; }
+      @media (prefers-color-scheme: dark) {
+        .base { stroke: #FAFAFA; }
+      }
+    </style>
+  </defs>
+  <path class="base" d="M9 43L32 54.5L55 43" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="base" d="M9 31.5L32 43L55 31.5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="32,8.5 56.5,20.75 32,33 7.5,20.75" fill="url(#gold)" stroke="url(#gold)" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>
