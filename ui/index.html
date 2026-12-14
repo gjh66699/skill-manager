@@ -148,84 +148,110 @@ button.danger:hover{background:rgba(255,107,107,.08);border-color:rgba(255,107,1
 button:disabled{opacity:.35;cursor:not-allowed;transform:none}
 button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 
-/* ================= 星图 Hero ================= */
+/* ================= 3D 星图 Hero ================= */
 .hero{
   position:relative;
-  background:var(--s1);border:1px solid var(--line);border-radius:14px;
+  background:#05070d;border:1px solid rgba(148,180,220,.14);border-radius:16px;
   overflow:hidden;margin-bottom:18px;
   display:grid;grid-template-columns:1fr 300px;
+  box-shadow:0 24px 70px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.025);
 }
 .hero::before{
-  content:'';position:absolute;inset:0;
-  background:radial-gradient(900px 420px at 50% 50%,rgba(92,200,255,.045),transparent 70%);
-  pointer-events:none;
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(115deg,rgba(92,200,255,.025),transparent 38%,rgba(180,156,255,.025));
 }
-.starwrap{position:relative;height:400px}
-.starwrap svg{position:absolute;inset:0;width:100%;height:100%}
+.starwrap{
+  position:relative;height:460px;isolation:isolate;overflow:hidden;
+  background:#03050b;user-select:none;
+}
+.starwrap canvas{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  cursor:grab;touch-action:none;outline:none;
+}
+.starwrap.dragging canvas{cursor:grabbing}
+.starwrap::before{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(rgba(255,255,255,.014) 1px,transparent 1px),
+             linear-gradient(90deg,rgba(255,255,255,.014) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at center,#000 0%,transparent 76%);
+}
+.starwrap::after{
+  content:'';position:absolute;inset:0;z-index:2;pointer-events:none;
+  box-shadow:inset 0 0 90px 24px rgba(0,0,0,.48);
+  background:linear-gradient(180deg,rgba(3,5,11,.26),transparent 22%,transparent 76%,rgba(3,5,11,.52));
+}
+.star-hud{position:absolute;left:20px;top:18px;z-index:4;pointer-events:none}
+.star-kicker{
+  display:flex;align-items:center;gap:7px;color:#c7d8ed;
+  font-size:9px;font-weight:600;letter-spacing:2.1px;
+}
+.star-live{
+  width:5px;height:5px;border-radius:50%;background:var(--info);
+  box-shadow:0 0 10px var(--info);animation:starLive 2.8s ease-in-out infinite;
+}
+@keyframes starLive{50%{opacity:.35;box-shadow:0 0 3px var(--info)}}
+.star-sub{font-size:10px;color:rgba(169,183,205,.46);margin-top:5px;letter-spacing:.35px}
+.star-actions{position:absolute;right:16px;top:14px;z-index:5;display:flex;gap:5px}
+.star-actions button{
+  height:26px;padding:0 9px;border-radius:7px;font-size:10px;
+  color:rgba(210,224,242,.64);border-color:rgba(157,184,219,.12);
+  background:rgba(12,18,30,.42);backdrop-filter:blur(10px);
+}
+.star-actions button:hover{color:#edf7ff;border-color:rgba(124,199,255,.3);background:rgba(25,40,60,.56)}
+.star-help{
+  position:absolute;left:50%;bottom:15px;transform:translateX(-50%);z-index:4;
+  display:flex;align-items:center;gap:9px;white-space:nowrap;pointer-events:none;
+  color:rgba(169,183,205,.42);font-size:9.5px;letter-spacing:.35px;
+}
+.star-help i{width:2px;height:2px;border-radius:50%;background:rgba(169,183,205,.3)}
+.star-axis{
+  position:absolute;left:19px;bottom:14px;z-index:4;pointer-events:none;
+  color:rgba(132,157,190,.28);font:9px ui-monospace,Consolas,monospace;letter-spacing:1.2px;
+}
 .hero-side{
-  border-left:1px solid var(--line);
-  padding:20px 20px 18px;display:flex;flex-direction:column;
-  background:rgba(11,12,15,.6);
+  position:relative;z-index:2;border-left:1px solid rgba(148,180,220,.11);
+  padding:22px 20px 19px;display:flex;flex-direction:column;
+  background:linear-gradient(155deg,rgba(16,22,33,.88),rgba(8,11,18,.94));
+  backdrop-filter:blur(20px);
 }
 .hero-side h3{
   font-size:10px;font-weight:500;color:var(--ink3);
   letter-spacing:1px;text-transform:uppercase;margin-bottom:14px;
 }
-.bignum{
-  display:flex;align-items:baseline;gap:7px;margin-bottom:4px;
-}
+.bignum{display:flex;align-items:baseline;gap:7px;margin-bottom:4px}
 .bignum .n{
   font-size:44px;font-weight:600;letter-spacing:-2px;line-height:1;
-  font-variant-numeric:tabular-nums;
-  animation:numIn .7s var(--ease) both;
+  font-variant-numeric:tabular-nums;animation:numIn .7s var(--ease) both;
 }
 @keyframes numIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .bignum .u{font-size:11px;color:var(--ink3)}
-.bignum.ok .n{color:var(--ok)}
-.bignum.err .n{color:var(--err)}
+.bignum.ok .n{color:var(--ok);text-shadow:0 0 28px rgba(95,224,168,.16)}
+.bignum.err .n{color:var(--err);text-shadow:0 0 28px rgba(255,107,107,.16)}
 .hero-side .cap{font-size:11px;color:var(--ink3);margin-bottom:16px}
-
 .legend{display:flex;flex-direction:column;gap:7px;margin-top:auto}
-.legend-i{
-  display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink2);
-}
-.legend-i .sw2{
-  width:8px;height:8px;border-radius:50%;flex-shrink:0;
-  background:var(--ink4);
-}
-.legend-i.ok .sw2{background:var(--ok)}
-.legend-i.warn .sw2{background:var(--warn)}
-.legend-i.err .sw2{background:var(--err)}
+.legend-i{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink2)}
+.legend-i .sw2{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--ink4)}
+.legend-i.ok .sw2{background:var(--ok);box-shadow:0 0 9px rgba(95,224,168,.3)}
+.legend-i.warn .sw2{background:var(--warn);box-shadow:0 0 9px rgba(255,201,64,.25)}
+.legend-i.err .sw2{background:var(--err);box-shadow:0 0 9px rgba(255,107,107,.3)}
 .legend-i.off .sw2{background:transparent;border:1px solid var(--ink4)}
 .legend-i b{margin-left:auto;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 
-/* 星图节点交互 */
-.node{cursor:pointer;transition:opacity .2s}
-.node circle.orb{transition:r .22s var(--ease),stroke-width .22s var(--ease)}
-.node:hover circle.orb{stroke-width:2.4}
-.node.dim{opacity:.8}
-.hub-core{cursor:pointer}
-.spoke{
-  stroke:var(--line2);stroke-width:1;fill:none;
-  transition:stroke .25s,stroke-width .25s,opacity .25s;
-}
-.spoke.hot{stroke:var(--info);stroke-width:1.5;opacity:.9}
-.spoke.live{stroke-dasharray:3 6;animation:flow 1.6s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-18}}
-
-/* 悬浮提示 */
+/* 星图悬浮提示 */
 .tip{
-  position:absolute;pointer-events:none;z-index:5;
-  background:rgba(20,21,24,.96);border:1px solid var(--line3);
-  border-radius:9px;padding:9px 11px;font-size:11.5px;
-  transform:translate(-50%,-100%) translateY(-12px);
+  position:absolute;pointer-events:none;z-index:8;min-width:158px;
+  background:rgba(10,15,25,.9);border:1px solid rgba(138,184,230,.24);
+  border-radius:10px;padding:10px 12px;font-size:11.5px;
+  transform:translate(-50%,-100%) translateY(-13px);
   opacity:0;transition:opacity .15s var(--ease-io);
-  white-space:nowrap;
+  white-space:nowrap;backdrop-filter:blur(16px);
+  box-shadow:0 12px 34px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.04);
 }
 .tip.on{opacity:1}
-.tip .tt{font-weight:560;margin-bottom:3px;display:flex;align-items:center;gap:6px}
-.tip .tr{color:var(--ink3);font-size:10.5px;font-variant-numeric:tabular-nums}
-.tip .tr b{color:var(--ink2);font-weight:500}
+.tip .tt{font-weight:560;margin-bottom:4px;display:flex;align-items:center;gap:6px;color:#edf5ff}
+.tip .tr{color:#8290a5;font-size:10.5px;font-variant-numeric:tabular-nums}
+.tip .tr b{color:#c5d2e4;font-weight:500}
 
 /* ================= 指标 ================= */
 .metrics{
@@ -617,6 +643,109 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 .skcard.err .ft .dot{background:var(--err)}
 .skcard.err .ft .tx{color:var(--err)}
 
+/* ---------- 现代空间书柜：单屏 WebGL，不使用横向滚动 ---------- */
+.skill-library{
+  position:relative;display:flex;flex-direction:column;
+  height:clamp(500px,calc(100vh - 205px),780px);min-height:500px;
+  overflow:hidden;border:1px solid rgba(137,180,255,.13);border-radius:20px;
+  background:
+    radial-gradient(ellipse at 18% 5%,rgba(44,105,190,.16),transparent 44%),
+    radial-gradient(ellipse at 88% 88%,rgba(108,65,190,.12),transparent 46%),
+    linear-gradient(145deg,#080d16,#050810 58%,#090b14);
+  box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.04);
+  isolation:isolate;
+}
+.library-top{
+  position:relative;z-index:8;display:flex;align-items:center;gap:11px;flex:none;
+  min-height:52px;padding:0 20px;border-bottom:1px solid rgba(154,188,255,.09);
+  background:rgba(7,12,22,.72);backdrop-filter:blur(18px);
+}
+.library-brand{display:flex;align-items:center;gap:9px;color:#d6e6ff;font-size:9px;font-weight:600;letter-spacing:2px}
+.library-brand i{width:6px;height:6px;border-radius:50%;background:#69d8ff;box-shadow:0 0 14px #43bffa}
+.library-tip{margin-left:auto;color:#6f809c;font-size:10px;white-space:nowrap}
+.library-viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+.library-viewport.dragging{cursor:grabbing}
+.library-viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.library-vignette{
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,rgba(4,8,15,.38),transparent 16%,transparent 80%,rgba(4,8,15,.7)),
+             linear-gradient(90deg,rgba(4,8,15,.4),transparent 12%,transparent 88%,rgba(4,8,15,.4));
+}
+.library-help{
+  position:absolute;z-index:4;left:50%;bottom:15px;transform:translateX(-50%);
+  padding:6px 12px;border:1px solid rgba(156,195,255,.09);border-radius:20px;
+  color:#7587a4;background:rgba(6,11,20,.6);backdrop-filter:blur(10px);
+  font-size:9px;letter-spacing:.35px;white-space:nowrap;pointer-events:none;
+}
+.library-progress{
+  position:absolute;z-index:4;right:15px;top:50%;width:3px;height:110px;transform:translateY(-50%);
+  overflow:hidden;border-radius:4px;background:rgba(151,185,235,.1);pointer-events:none;
+}
+.library-progress-fill{position:absolute;left:0;right:0;top:0;height:12%;border-radius:4px;background:#75d8ff;box-shadow:0 0 9px #56c8ff;transition:height .15s,top .15s}
+.library-index{position:absolute;z-index:4;right:25px;top:calc(50% + 67px);color:#5e7392;font:8px ui-monospace,Consolas,monospace;letter-spacing:1px;pointer-events:none}
+.library-hover{
+  position:absolute;z-index:7;display:none;max-width:240px;padding:6px 9px;pointer-events:none;
+  border:1px solid rgba(127,207,255,.2);border-radius:7px;color:#dcebff;background:rgba(7,15,27,.9);
+  box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.library-selection{
+  position:absolute;z-index:7;left:20px;bottom:20px;width:min(330px,calc(100% - 40px));
+  padding:15px 16px;border:1px solid rgba(126,201,255,.18);border-radius:13px;
+  background:rgba(8,16,29,.84);backdrop-filter:blur(20px);box-shadow:0 16px 42px rgba(0,0,0,.36);
+  opacity:0;transform:translateY(15px);pointer-events:none;transition:.3s var(--ease);
+}
+.library-selection.show{opacity:1;transform:none;pointer-events:auto}
+.selection-kicker{color:#65d4ff;font-size:8px;letter-spacing:1.5px}
+.selection-name{margin:5px 0 11px;color:#eef6ff;font-size:15px;font-weight:600;word-break:break-word}
+.selection-actions{display:flex;gap:7px}
+.library-detail-overlay{
+  position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent 15%,rgba(4,8,15,.28) 43%,rgba(4,8,15,.86) 100%);
+  transition:opacity .35s;
+}
+.library-detail-overlay.show{opacity:1;pointer-events:auto}
+.open-book{
+  position:absolute;right:20px;top:50%;width:min(570px,57%);max-height:calc(100% - 40px);overflow:auto;
+  display:grid;grid-template-columns:.78fr 1.22fr;min-height:310px;
+  border:1px solid rgba(147,196,255,.17);border-radius:15px;
+  background:rgba(9,16,28,.88);backdrop-filter:blur(26px);
+  box-shadow:-25px 25px 70px rgba(0,0,0,.46),inset 0 1px rgba(255,255,255,.05);
+  transform:translate(35px,-50%) rotateY(-8deg);transform-origin:right center;
+  transition:transform .5s var(--ease);scrollbar-width:thin;
+}
+.library-detail-overlay.show .open-book{transform:translate(0,-50%) rotateY(0)}
+.detail-cover{
+  position:relative;overflow:hidden;padding:24px 20px;display:flex;flex-direction:column;
+  color:#f2f7ff;background:linear-gradient(145deg,var(--book-dark),var(--book) 60%,var(--book-light));
+  border-right:1px solid rgba(255,255,255,.1);box-shadow:inset -12px 0 25px rgba(0,0,0,.16);
+}
+.detail-cover::after{content:'';position:absolute;left:11px;top:13px;bottom:13px;width:2px;border-radius:2px;background:var(--status);box-shadow:0 0 12px var(--status)}
+.detail-cover .eyebrow{font-size:8px;letter-spacing:1.8px;opacity:.65}
+.detail-cover h3{margin-top:38px;font-size:20px;line-height:1.35;word-break:break-word;letter-spacing:-.3px}
+.detail-cover .vol{margin-top:auto;font-size:8px;letter-spacing:1.4px;opacity:.58}
+.detail-page{padding:23px 23px 20px;color:#d9e5f5;background:linear-gradient(135deg,rgba(17,29,47,.94),rgba(8,15,26,.96))}
+.detail-page .label{font-size:8px;letter-spacing:1.5px;color:#72cfff;text-transform:uppercase}
+.detail-page .desc{margin-top:12px;font-size:11px;line-height:1.8;color:#9caec5}
+.detail-stats{display:flex;gap:18px;margin-top:18px;padding:12px 0;border-top:1px solid rgba(142,177,226,.1);border-bottom:1px solid rgba(142,177,226,.1)}
+.detail-stat b{display:block;font-size:19px;color:#edf6ff;line-height:1.1}
+.detail-stat span{font-size:8px;color:#71849f}
+.detail-agents{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px;max-height:82px;overflow:auto}
+.detail-agent{padding:2px 7px;border:1px solid rgba(129,169,220,.14);border-radius:5px;font-size:8px;color:#9db1ca;background:rgba(95,141,196,.05)}
+.detail-status{margin-top:13px;font-size:9px;font-weight:600;color:#72dcb2}
+.detail-status.warn{color:#ffd074}.detail-status.err{color:#ff8c94}
+.library-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.library-fallback{flex:1;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;align-content:start}
+.library-fallback button{padding:16px;text-align:left;color:#dcecff;border:1px solid #223650;border-radius:10px;background:#101b2b;cursor:pointer}
+
+@media(max-width:720px){
+  .library-tip{display:none}
+  .library-top{padding:0 14px}
+  .library-help{bottom:10px;font-size:8px}
+  .open-book{right:12px;width:calc(100% - 24px);max-height:calc(100% - 24px);grid-template-columns:1fr}
+  .detail-cover{min-height:135px}.detail-cover h3{margin-top:20px}
+  .library-detail-overlay{background:rgba(4,8,15,.75)}
+}
+
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
@@ -730,6 +859,10 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         <button id="v-skill" class="on" onclick="setSkillView('skill')">按 Skill 看</button>
         <button id="v-agent" onclick="setSkillView('agent')">按 Agent 看</button>
       </div>
+      <div class="seg" id="skill-display-switch" aria-label="Skill 展示方式">
+        <button id="d-library" class="on" onclick="setSkillDisplay('library')">3D 书架</button>
+        <button id="d-list" onclick="setSkillDisplay('list')">列表</button>
+      </div>
       <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="renderSkills()">
       <span style="font-size:11.5px;color:var(--ink3)" id="skill-hint"></span>
       <span class="sp"></span>
@@ -755,6 +888,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 <div id="toast"><span class="i"></span><span class="m"></span></div>
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
+<script src="three.min.js"></script>
 <script>
 let S = null, G = null;
 const $ = s => document.querySelector(s);
@@ -820,13 +954,45 @@ const KIND_LABEL = {
   'mcp-drift':'配置漂移', 'mcp-dup':'重复配置', 'mcp-runner':'启动方式'
 };
 /* ============================================================
-   星图：中心库 → 24 个 agent 的辐射关系图
+   3D 星图：Canvas 透视投影 + 多层星空 + 三条立体轨道
+   不依赖第三方库；保留节点提示与点击跳转。
    ============================================================ */
+let STAR = null;
+
+function toggleStarMotion(e){
+  if (e){ e.preventDefault(); e.stopPropagation(); }
+  if (!STAR) return;
+  STAR.paused = !STAR.paused;
+  const btn = document.getElementById('star-motion');
+  if (btn) btn.textContent = STAR.paused ? '播放' : '暂停';
+}
+
+function resetStarView(e){
+  if (e){ e.preventDefault(); e.stopPropagation(); }
+  if (!STAR) return;
+  STAR.targetRotX = -.18;
+  STAR.targetRotY = .22;
+  STAR.targetZoom = 1;
+  STAR.hover = -1;
+  const tip = document.getElementById('star-tip');
+  if (tip) tip.classList.remove('on');
+}
+
+function openStarAgent(a){
+  switchPanel('skills');
+  setSkillView('agent');
+  expandedAgents.add(a.id);
+  renderSkills();
+  requestAnimationFrame(() => {
+    const card = document.querySelector(`.acard[data-aid="${CSS.escape(a.id)}"]`);
+    if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
+  });
+}
+
 function renderStar(){
   const el = $('#star');
   if (!el) return;
-  const W = el.clientWidth || 900, H = el.clientHeight || 400;
-  const cx = W / 2, cy = H / 2;
+  if (STAR){ STAR.destroy(); STAR = null; }
 
   const agents = (S.agents || []).slice();
   if (!agents.length){ el.innerHTML = ''; return; }
@@ -834,136 +1000,426 @@ function renderStar(){
   const grade = a => !a.enabled ? 'off'
     : a.broken_count ? 'err'
     : a.copy_count ? 'warn' : 'ok';
-  const COL = {ok:'#5fe0a8', warn:'#ffc940', err:'#ff6b6b', off:'#3d4149'};
-
-  // 交错排布：按状态排序后，让停用的分散开，避免连成一片
+  const COL = {ok:'#5fe0a8', warn:'#ffc940', err:'#ff6b6b', off:'#64748b'};
   const order = {err:0, warn:1, ok:2, off:3};
-  const sorted = agents.slice().sort((a,b) =>
-    order[grade(a)] - order[grade(b)] || b.skill_count - a.skill_count);
-  const live = sorted.filter(a => a.enabled);
-  const off = sorted.filter(a => !a.enabled);
-  // 停用的均匀插入到启用节点之间
-  const out = live.slice();
-  off.forEach((a, i) => {
-    const pos = Math.round((i + 1) * out.length / (off.length + 1));
-    out.splice(pos, 0, a);
-  });
-  agents.length = 0; agents.push(...out);
+  agents.sort((a,b) => order[grade(a)] - order[grade(b)] || b.skill_count - a.skill_count);
+
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cen = S.stats.central_skills;
+  el.innerHTML = `
+    <canvas id="star-canvas" tabindex="0" aria-label="可拖拽旋转的三维 Agent 技能星图"></canvas>
+    <div class="star-hud">
+      <div class="star-kicker"><span class="star-live"></span><span>LIVE SKILL UNIVERSE</span></div>
+      <div class="star-sub">${agents.length} 个 Agent 节点 · ${cen} 个中心技能</div>
+    </div>
+    <div class="star-actions">
+      <button id="star-motion" onclick="toggleStarMotion(event)">${reduced ? '播放' : '暂停'}</button>
+      <button onclick="resetStarView(event)">重置视角</button>
+    </div>
+    <div class="star-axis">3D ORBIT / 360°</div>
+    <div class="star-help">
+      <span>拖动旋转</span><i></i><span>滚轮缩放</span><i></i><span>点击节点查看 Agent</span>
+    </div>
+    <div class="tip" id="star-tip"></div>`;
+
+  const canvas = document.getElementById('star-canvas');
+  const ctx = canvas.getContext('2d');
+  const tip = document.getElementById('star-tip');
+  if (!ctx){ el.innerHTML = '<div class="empty">当前浏览器无法渲染 3D 星图</div>'; return; }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const rgba = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+  const rotX = (p, a) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:p.x, y:p.y * c - p.z * s, z:p.y * s + p.z * c};
+  };
+  const rotY = (p, a) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:p.x * c + p.z * s, y:p.y, z:-p.x * s + p.z * c};
+  };
+  const rotZ = (p, a) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return {x:p.x * c - p.y * s, y:p.x * s + p.y * c, z:p.z};
+  };
+
+  // 固定随机种子，重新扫描时星空不会突然换一片。
+  let seed = 0x51f15e;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const stars = Array.from({length:290}, () => ({
+    x:rnd(), y:rnd(), z:rnd(), r:.35 + rnd() * 1.25,
+    alpha:.18 + rnd() * .62, phase:rnd() * Math.PI * 2,
+    speed:.35 + rnd() * 1.25,
+    tint:rnd() > .83 ? '#a9c8ff' : rnd() > .9 ? '#d8bdff' : '#e8f4ff'
+  }));
+
+  const state = {
+    W:900, H:460, dpr:1, cx:450, cy:230, R:220, cam:690,
+    time:0, last:performance.now(), paused:reduced, destroyed:false,
+    rotX:-.18, rotY:.22, targetRotX:-.18, targetRotY:.22,
+    zoom:1, targetZoom:1, hover:-1, down:false, dragged:false,
+    raf:0, nodes:[], destroy:null
+  };
+  STAR = state;
 
   const n = agents.length;
-  // 椭圆布局：横向充分展开，纵向留出上下边距
-  const RX = Math.max(120, W * 0.43);
-  const RY = Math.max(100, H * 0.39);
-
-  const nodes = agents.map((a, i) => {
-    const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+  state.nodes = agents.map((a, i) => {
+    const band = i % 3;
+    const bi = Math.floor(i / 3);
+    const count = Math.ceil((n - band) / 3);
+    const img = a.icon ? new Image() : null;
+    if (img) img.src = `/icons/${encodeURIComponent(a.id)}.${a.icon}`;
     return {
-      a, g: grade(a),
-      x: cx + Math.cos(ang) * RX,
-      y: cy + Math.sin(ang) * RY,
+      a, i, band, g:grade(a), img,
+      angle:bi / count * Math.PI * 2 + band * .47,
+      phase:(i * .61803398875) % 1,
+      p3:{x:0, y:0, z:0}, pt:{x:0, y:0, s:1}, radius:14
     };
   });
 
-  const cen = S.stats.central_skills;
+  function orbitPoint(band, angle){
+    const radii = [1, .84, 1.12];
+    const tilts = [.38, -.58, .91];
+    const rolls = [-.16, .42, -.48];
+    const speeds = [.058, -.043, .036];
+    const r = state.R * radii[band];
+    let p = {x:Math.cos(angle) * r, y:0, z:Math.sin(angle) * r};
+    p = rotX(p, tilts[band]);
+    p = rotZ(p, rolls[band]);
+    p = rotY(p, state.rotY + state.time * speeds[band]);
+    return rotX(p, state.rotX);
+  }
 
-  let spokes = '';
-  nodes.forEach((nd, i) => {
-    const hot = nd.g === 'err' || nd.g === 'warn';
-    spokes += `<line class="spoke ${hot ? 'hot' : ''}" data-i="${i}"
-      x1="${cx}" y1="${cy}" x2="${nd.x.toFixed(1)}" y2="${nd.y.toFixed(1)}"/>`;
+  function project(p){
+    const perspective = state.cam / (state.cam + p.z);
+    return {
+      x:state.cx + p.x * perspective * state.zoom,
+      y:state.cy + p.y * perspective * state.zoom,
+      s:perspective * state.zoom
+    };
+  }
+
+  function radial(x, y, r, stops){
+    const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(1, r));
+    stops.forEach(s => g.addColorStop(s[0], s[1]));
+    return g;
+  }
+
+  function drawSpace(){
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#03050b';
+    ctx.fillRect(0, 0, state.W, state.H);
+
+    // 两层缓慢呼吸的星云，给星图提供纵深而不是纯黑背景。
+    const nx = state.cx + Math.sin(state.time * .055) * state.R * .3;
+    const ny = state.cy + Math.cos(state.time * .047) * state.R * .12;
+    ctx.fillStyle = radial(nx, ny, state.R * 1.8, [
+      [0,'rgba(25,104,157,.17)'], [.36,'rgba(19,68,111,.09)'], [1,'rgba(3,5,11,0)']
+    ]);
+    ctx.fillRect(0, 0, state.W, state.H);
+    ctx.fillStyle = radial(state.cx + state.R * .82, state.cy - state.R * .3, state.R * 1.35, [
+      [0,'rgba(104,67,160,.10)'], [.45,'rgba(65,42,110,.045)'], [1,'rgba(3,5,11,0)']
+    ]);
+    ctx.fillRect(0, 0, state.W, state.H);
+
+    stars.forEach(s => {
+      let x = (s.x * state.W + state.time * s.speed + state.rotY * 24 * s.z) % state.W;
+      if (x < 0) x += state.W;
+      let y = (s.y * state.H + state.rotX * 18 * s.z + Math.sin(state.time * .04 + s.phase) * 2) % state.H;
+      if (y < 0) y += state.H;
+      const twinkle = .48 + .52 * Math.sin(state.time * (.45 + s.z) + s.phase);
+      ctx.globalAlpha = s.alpha * (.55 + .45 * twinkle);
+      ctx.fillStyle = s.tint;
+      ctx.shadowBlur = s.r > 1.15 ? 5 : 0;
+      ctx.shadowColor = s.tint;
+      ctx.beginPath();
+      ctx.arc(x, y, s.r * (.65 + s.z * .45), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function drawOrbits(){
+    const colors = ['92,200,255', '180,156,255', '95,224,168'];
+    for (let band = 0; band < 3; band++){
+      ctx.beginPath();
+      for (let j = 0; j <= 128; j++){
+        const p = project(orbitPoint(band, j / 128 * Math.PI * 2));
+        if (!j) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.setLineDash([2, 7]);
+      ctx.lineDashOffset = -state.time * (band + 1) * 1.5;
+      ctx.strokeStyle = `rgba(${colors[band]},.105)`;
+      ctx.lineWidth = .7;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  function drawLinks(){
+    state.nodes.forEach(nd => {
+      nd.p3 = orbitPoint(nd.band, nd.angle);
+      nd.pt = project(nd.p3);
+    });
+    state.nodes.forEach(nd => {
+      const p = nd.pt;
+      const hot = state.hover === nd.i;
+      const front = clamp(1 - (nd.p3.z / state.R + 1) / 2, 0, 1);
+      const alpha = nd.g === 'off' ? .075 : .09 + front * .24 + (hot ? .4 : 0);
+      const sx = state.cx + (p.x - state.cx) * .12;
+      const sy = state.cy + (p.y - state.cy) * .12;
+      const lg = ctx.createLinearGradient(sx, sy, p.x, p.y);
+      lg.addColorStop(0, `rgba(92,200,255,${alpha * .28})`);
+      lg.addColorStop(1, rgba(COL[nd.g], alpha));
+      ctx.strokeStyle = lg;
+      ctx.lineWidth = hot ? 1.35 : .65;
+      ctx.setLineDash(nd.g === 'off' ? [2, 5] : []);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(p.x, p.y); ctx.stroke();
+
+      if (nd.g !== 'off'){
+        const q = .16 + ((state.time * .12 + nd.phase) % 1) * .84;
+        const px = sx + (p.x - sx) * q;
+        const py = sy + (p.y - sy) * q;
+        ctx.globalAlpha = .35 + front * .6;
+        ctx.fillStyle = hot ? '#e8f8ff' : COL[nd.g];
+        ctx.shadowColor = COL[nd.g]; ctx.shadowBlur = hot ? 12 : 7;
+        ctx.beginPath(); ctx.arc(px, py, hot ? 1.7 : 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+      }
+    });
+    ctx.setLineDash([]);
+  }
+
+  function drawNode(nd){
+    const p = nd.pt;
+    const hot = state.hover === nd.i;
+    const front = clamp(1 - (nd.p3.z / state.R + 1) / 2, 0, 1);
+    const r = (nd.g === 'off' ? 11.5 : 14.5) * p.s * (hot ? 1.16 : 1);
+    nd.radius = r;
+    const alpha = nd.g === 'off' ? .32 : .58 + front * .42;
+    const color = COL[nd.g];
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = radial(p.x, p.y, r * 2.35, [
+      [0,rgba(color, hot ? .23 : .12)], [.45,rgba(color,.045)], [1,rgba(color,0)]
+    ]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.35, 0, Math.PI * 2); ctx.fill();
+
+    ctx.shadowColor = color; ctx.shadowBlur = hot ? 20 : nd.g === 'off' ? 0 : 9;
+    ctx.fillStyle = 'rgba(5,9,16,.94)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = rgba(color, hot ? 1 : .78);
+    ctx.lineWidth = hot ? 1.8 : 1.1;
+    ctx.setLineDash(nd.g === 'off' ? [2, 3] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const ir = r * .68;
+    if (nd.img && nd.img.complete && nd.img.naturalWidth){
+      ctx.save();
+      ctx.beginPath(); ctx.arc(p.x, p.y, ir, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(nd.img, p.x - ir, p.y - ir, ir * 2, ir * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = rgba(color, .2);
+      ctx.beginPath(); ctx.arc(p.x, p.y, ir, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color;
+      ctx.font = `600 ${Math.max(8, r * .72)}px ui-sans-serif,system-ui`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(nd.a.label || nd.a.id).slice(0, 1).toUpperCase(), p.x, p.y + .5);
+    }
+    if (hot){
+      ctx.strokeStyle = 'rgba(230,247,255,.5)'; ctx.lineWidth = .65;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawCore(){
+    const pulse = 1 + Math.sin(state.time * 1.25) * .035;
+    const r = clamp(state.R * .19, 31, 43) * pulse;
+    ctx.fillStyle = radial(state.cx, state.cy, r * 4.2, [
+      [0,'rgba(81,190,244,.18)'], [.25,'rgba(50,135,195,.08)'], [1,'rgba(28,90,150,0)']
+    ]);
+    ctx.beginPath(); ctx.arc(state.cx, state.cy, r * 4.2, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(state.cx, state.cy);
+    ctx.rotate(-.15 + state.time * .035);
+    ctx.scale(1, .34);
+    ctx.strokeStyle = 'rgba(114,207,255,.22)'; ctx.lineWidth = .8;
+    ctx.setLineDash([3, 7]); ctx.lineDashOffset = -state.time * 4;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.62, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore(); ctx.setLineDash([]);
+
+    ctx.shadowColor = '#5cc8ff'; ctx.shadowBlur = 24;
+    ctx.fillStyle = radial(state.cx - r * .34, state.cy - r * .4, r * 1.65, [
+      [0,'#1b4967'], [.32,'#102a43'], [.7,'#081322'], [1,'#030711']
+    ]);
+    ctx.beginPath(); ctx.arc(state.cx, state.cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(151,222,255,.36)'; ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(170,225,255,.09)';
+    ctx.beginPath(); ctx.arc(state.cx, state.cy, r * .83, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#effaff'; ctx.shadowColor = '#8bdfff'; ctx.shadowBlur = 12;
+    ctx.font = `600 ${Math.round(r * .58)}px ui-sans-serif,system-ui`;
+    ctx.fillText(String(cen), state.cx, state.cy - r * .12);
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(176,211,234,.58)';
+    ctx.font = `${Math.max(7, Math.round(r * .18))}px ui-sans-serif,system-ui`;
+    ctx.fillText('SKILLS', state.cx, state.cy + r * .38);
+
+    const a = state.time * .52;
+    const dx = state.cx + Math.cos(a) * r * 1.6;
+    const dy = state.cy + Math.sin(a) * r * .54;
+    ctx.fillStyle = '#c8f2ff'; ctx.shadowColor = '#5cc8ff'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(dx, dy, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  function updateTip(){
+    if (state.hover < 0 || !state.nodes[state.hover]) return;
+    const nd = state.nodes[state.hover];
+    tip.style.left = clamp(nd.pt.x, 96, state.W - 96) + 'px';
+    tip.style.top = clamp(nd.pt.y - nd.radius, 100, state.H - 22) + 'px';
+  }
+
+  function draw(){
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    drawSpace();
+    drawOrbits();
+    drawLinks();
+    state.nodes.filter(nd => nd.p3.z >= 0).sort((a,b) => b.p3.z - a.p3.z).forEach(drawNode);
+    drawCore();
+    state.nodes.filter(nd => nd.p3.z < 0).sort((a,b) => b.p3.z - a.p3.z).forEach(drawNode);
+    updateTip();
+  }
+
+  function setHover(index){
+    if (state.hover === index) return;
+    state.hover = index;
+    canvas.style.cursor = state.down ? 'grabbing' : index >= 0 ? 'pointer' : 'grab';
+    if (index < 0){ tip.classList.remove('on'); return; }
+    const nd = state.nodes[index], a = nd.a;
+    const st = a.broken_count
+      ? `<div class="tr" style="color:var(--err)">${a.broken_count} 个死链</div>`
+      : a.copy_count
+        ? `<div class="tr" style="color:var(--warn)">${a.copy_count} 个实体副本</div>`
+        : `<div class="tr" style="color:var(--ok)">全部走链接</div>`;
+    tip.innerHTML = `
+      <div class="tt">${esc(a.label)}
+        ${a.enabled ? '' : '<span class="chip" style="font-size:9px;padding:0 5px">停用</span>'}</div>
+      <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen} · MCP <b>${a.mcp_count}</b></div>
+      ${st}`;
+    tip.classList.add('on');
+    updateTip();
+  }
+
+  function pointerPos(e){
+    const r = canvas.getBoundingClientRect();
+    return {x:e.clientX - r.left, y:e.clientY - r.top};
+  }
+  function pick(x, y){
+    return state.nodes.slice().sort((a,b) => a.p3.z - b.p3.z).find(nd =>
+      Math.hypot(x - nd.pt.x, y - nd.pt.y) <= nd.radius + 7
+    );
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const p = pointerPos(e);
+    state.down = true; state.dragged = false;
+    state.startX = state.lastX = p.x; state.startY = state.lastY = p.y;
+    canvas.setPointerCapture(e.pointerId);
+    el.classList.add('dragging'); canvas.style.cursor = 'grabbing';
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pointerPos(e);
+    if (state.down){
+      const dx = p.x - state.lastX, dy = p.y - state.lastY;
+      if (Math.abs(p.x - state.startX) + Math.abs(p.y - state.startY) > 4) state.dragged = true;
+      state.targetRotY += dx * .006;
+      state.targetRotX = clamp(state.targetRotX + dy * .0045, -.95, .95);
+      state.lastX = p.x; state.lastY = p.y;
+      if (state.dragged) setHover(-1);
+    } else {
+      const nd = pick(p.x, p.y);
+      setHover(nd ? nd.i : -1);
+    }
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (!state.down) return;
+    const p = pointerPos(e);
+    const wasDragged = state.dragged;
+    state.down = false; el.classList.remove('dragging');
+    try { canvas.releasePointerCapture(e.pointerId); } catch(_){ }
+    const nd = pick(p.x, p.y);
+    if (!wasDragged){
+      if (nd) openStarAgent(nd.a);
+      else if (Math.hypot(p.x - state.cx, p.y - state.cy) < state.R * .23) switchPanel('skills');
+    }
+    setHover(nd ? nd.i : -1);
+  });
+  canvas.addEventListener('pointercancel', () => {
+    state.down = false; state.dragged = false; el.classList.remove('dragging'); setHover(-1);
+  });
+  canvas.addEventListener('pointerleave', () => { if (!state.down) setHover(-1); });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.targetZoom = clamp(state.targetZoom * (e.deltaY > 0 ? .91 : 1.1), .68, 1.6);
+  }, {passive:false});
+  canvas.addEventListener('keydown', e => {
+    if (e.key === ' '){ e.preventDefault(); toggleStarMotion(); }
+    if (e.key === 'ArrowLeft') state.targetRotY -= .12;
+    if (e.key === 'ArrowRight') state.targetRotY += .12;
+    if (e.key === 'ArrowUp') state.targetRotX = clamp(state.targetRotX - .1, -.95, .95);
+    if (e.key === 'ArrowDown') state.targetRotX = clamp(state.targetRotX + .1, -.95, .95);
   });
 
-  const core = `
-    <g class="hub-core" onclick="switchPanel('skills')">
-      <circle cx="${cx}" cy="${cy}" r="52" fill="#0b0c0f" stroke="#2a2d33" stroke-width="1"/>
-      <circle cx="${cx}" cy="${cy}" r="44" fill="none" stroke="rgba(92,200,255,.2)" stroke-width="1"/>
-      <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#f5f6f8"
-        font-size="23" font-weight="600" letter-spacing="-0.6">${cen}</text>
-      <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#6d717b"
-        font-size="9" letter-spacing="1.4">SKILLS</text>
-    </g>`;
+  function resize(){
+    const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.W = w; state.H = h; state.dpr = dpr;
+    state.cx = w * .5; state.cy = h * .51;
+    state.R = Math.min(w * .35, h * .52);
+    state.cam = state.R * 3.15;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  let ro = null;
+  if ('ResizeObserver' in window){ ro = new ResizeObserver(resize); ro.observe(el); }
+  else window.addEventListener('resize', resize);
+  state.destroy = () => {
+    state.destroyed = true; cancelAnimationFrame(state.raf);
+    if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
+  };
+  resize();
 
-  // 节点：外环 + 内嵌图标（图标只占内圈 68%，保留环的可见性）
-  let orbs = '';
-  nodes.forEach((nd, i) => {
-    const a = nd.a;
-    const R = nd.g === 'off' ? 13 : 16;
-    const ir = R * 0.62;
-    const icon = a.icon
-      ? `<image href="/icons/${encodeURIComponent(a.id)}.${a.icon}"
-           x="${(nd.x - ir).toFixed(1)}" y="${(nd.y - ir).toFixed(1)}"
-           width="${(ir * 2).toFixed(1)}" height="${(ir * 2).toFixed(1)}"
-           preserveAspectRatio="xMidYMid slice"
-           style="clip-path:circle(50%);opacity:${nd.g === 'off' ? .5 : 1}"/>`
-      : `<circle cx="${nd.x.toFixed(1)}" cy="${nd.y.toFixed(1)}" r="${ir.toFixed(1)}"
-           fill="${COL[nd.g]}" fill-opacity=".25"/>`;
-    orbs += `
-      <g class="node ${nd.g === 'off' ? 'dim' : ''}" data-i="${i}">
-        <circle cx="${nd.x.toFixed(1)}" cy="${nd.y.toFixed(1)}" r="${R + 4}"
-          fill="${COL[nd.g]}" fill-opacity="${nd.g === 'off' ? 0 : .1}"/>
-        <circle class="orb" cx="${nd.x.toFixed(1)}" cy="${nd.y.toFixed(1)}" r="${R}"
-          fill="#0b0c0f"
-          stroke="${COL[nd.g]}" stroke-width="${nd.g === 'off' ? 1 : 1.8}"
-          stroke-dasharray="${nd.g === 'off' ? '2 3' : 'none'}"/>
-        ${icon}
-      </g>`;
-  });
-
-  el.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-      <defs>
-        <radialGradient id="coreGlow">
-          <stop offset="0" stop-color="#5cc8ff" stop-opacity=".13"/>
-          <stop offset="1" stop-color="#5cc8ff" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="${cx}" cy="${cy}" rx="${RX * 1.5}" ry="${RY * 1.7}" fill="url(#coreGlow)"/>
-      <ellipse cx="${cx}" cy="${cy}" rx="${RX}" ry="${RY}" fill="none"
-        stroke="#1b1d21" stroke-width="1" stroke-dasharray="2 7"/>
-      <ellipse cx="${cx}" cy="${cy}" rx="${RX * 0.56}" ry="${RY * 0.56}" fill="none"
-        stroke="#141619" stroke-width="1"/>
-      ${spokes}
-      ${orbs}
-      ${core}
-    </svg>
-    <div class="tip" id="star-tip"></div>`;
-
-  const tip = $('#star-tip');
-  el.querySelectorAll('.node').forEach(g => {
-    const nd = nodes[+g.dataset.i];
-    const a = nd.a;
-    g.addEventListener('mouseenter', () => {
-      el.querySelectorAll('.spoke').forEach(l =>
-        l.classList.toggle('hot', +l.dataset.i === +g.dataset.i));
-      const st = a.broken_count
-        ? `<div class="tr" style="color:var(--err)">${a.broken_count} 个死链</div>`
-        : a.copy_count
-          ? `<div class="tr" style="color:var(--warn)">${a.copy_count} 个实体副本</div>`
-          : `<div class="tr" style="color:var(--ok)">全部走链接</div>`;
-      tip.innerHTML = `
-        <div class="tt">${esc(a.label)}
-          ${a.enabled ? '' : '<span class="chip" style="font-size:9px;padding:0 5px">停用</span>'}</div>
-        <div class="tr">挂载 <b>${a.skill_count}</b> / ${cen} · MCP <b>${a.mcp_count}</b></div>
-        ${st}`;
-      // 提示框贴近节点，但不超出容器
-      const left = Math.min(Math.max(nd.x, 90), W - 90);
-      tip.style.left = left + 'px';
-      tip.style.top = (nd.y < 90 ? nd.y + 34 : nd.y) + 'px';
-      tip.classList.add('on');
-    });
-    g.addEventListener('mouseleave', () => {
-      el.querySelectorAll('.spoke').forEach(l => l.classList.remove('hot'));
-      tip.classList.remove('on');
-    });
-    g.addEventListener('click', () => {
-      switchPanel('skills');
-      setSkillView('agent');
-      expandedAgents.add(a.id);
-      renderSkills();
-      const card = document.querySelector(`.acard[data-aid="${CSS.escape(a.id)}"]`);
-      if (card) card.scrollIntoView({behavior:'smooth', block:'center'});
-    });
-  });
+  function frame(now){
+    if (state.destroyed) return;
+    const dt = Math.min(.05, Math.max(0, (now - state.last) / 1000));
+    state.last = now;
+    const panel = document.getElementById('p-diag');
+    if (panel && panel.classList.contains('on') && !document.hidden){
+      if (!state.paused) state.time += dt;
+      const ease = 1 - Math.pow(.002, dt);
+      state.rotX += (state.targetRotX - state.rotX) * ease;
+      state.rotY += (state.targetRotY - state.rotY) * ease;
+      state.zoom += (state.targetZoom - state.zoom) * ease;
+      draw();
+    }
+    state.raf = requestAnimationFrame(frame);
+  }
+  state.raf = requestAnimationFrame(frame);
 }
 
 /* 诊断页主体 */
@@ -1094,17 +1550,560 @@ function mountCell(ms){
 }
 
 let skillView = 'skill';
+let skillDisplay = 'library';
+let libraryRuntime = null;
 const expandedAgents = new Set();
 
+function destroyLibrary(){
+  if (libraryRuntime){ libraryRuntime.dispose(); libraryRuntime = null; }
+}
 function setSkillView(v){
+  destroyLibrary();
   skillView = v;
   $('#v-skill').classList.toggle('on', v === 'skill');
   $('#v-agent').classList.toggle('on', v === 'agent');
+  $('#skill-display-switch').style.display = v === 'skill' ? '' : 'none';
   renderSkills();
+}
+function setSkillDisplay(v){
+  destroyLibrary();
+  skillDisplay = v;
+  $('#d-library').classList.toggle('on', v === 'library');
+  $('#d-list').classList.toggle('on', v === 'list');
+  renderSkills();
+}
+function resetLibrary(){ if (libraryRuntime) libraryRuntime.reset(); }
+function openLibraryBook(name){ if (libraryRuntime) libraryRuntime.select(name); }
+function libraryOpenSelected(){ if (libraryRuntime) libraryRuntime.open(); }
+function closeLibraryBook(immediate=false){ if (libraryRuntime) libraryRuntime.close(immediate); }
+
+const BOOK_COLORS = [
+  ['#287da0','#12384f','#4db8d2','#effaff'], ['#5969c9','#262f68','#8999ef','#f3f4ff'],
+  ['#377f75','#153e3c','#62b9a9','#edfff9'], ['#8a55b5','#40245f','#b982dc','#fff1ff'],
+  ['#3975ba','#19375f','#68a4e5','#eff7ff'], ['#a34f78','#52233e','#d77fa6','#fff0f7'],
+  ['#537e9e','#233d54','#83acc7','#f2faff'], ['#7564c8','#352c68','#a395ed','#f7f3ff'],
+  ['#318b91','#12454d','#5bc2c2','#eeffff'], ['#687caa','#2b3855','#96abd3','#f3f7ff']
+];
+function bookTheme(name){
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = ((h << 5) - h + name.charCodeAt(i)) | 0;
+  const c = BOOK_COLORS[Math.abs(h) % BOOK_COLORS.length];
+  return `--book:${c[0]};--book-dark:${c[1]};--book-light:${c[2]};--book-ink:${c[3]}`;
+}
+function renderLibrary(classes, byName, desc, cen){
+  destroyLibrary();
+  const books = [];
+  classes.forEach(c => c.names.forEach(name => {
+    const ms = byName[name] || [];
+    const broken = ms.filter(m => m.kind === 'broken').length;
+    const copy = ms.filter(m => m.kind === 'copy').length;
+    const inC = cen.includes(name);
+    books.push({name,ms,broken,copy,inC,category:c.title,description:desc[name] || ''});
+  }));
+  $('#skill-hint').textContent = `${books.length} 本技能藏书 · ${S.mounts.length} 个挂载点`;
+  if (!books.length){ $('#skills-body').innerHTML = '<div class="empty">没有找到匹配的技能藏书</div>'; return; }
+  $('#skills-body').innerHTML = `<section class="skill-library">
+    <div class="library-top"><span class="library-brand"><i></i>SPATIAL LIBRARY</span>
+      <span class="chip">${books.length} 本藏书</span><span class="library-tip">单屏空间书柜 · 无横向滚动</span>
+      <button class="sm ghost" onclick="resetLibrary()">重置视角</button></div>
+    <div class="library-viewport" id="library-viewport">
+      <div class="library-vignette"></div>
+      <div class="library-hover" id="library-hover"></div>
+      <div class="library-selection" id="library-selection">
+        <div class="selection-kicker">BOOK FLOATING · 已取出</div><div class="selection-name" id="selection-name"></div>
+        <div class="selection-actions"><button class="sm primary" onclick="libraryOpenSelected()">翻开阅读</button>
+          <button class="sm ghost" onclick="closeLibraryBook()">放回书架</button></div>
+      </div>
+      <div class="library-detail-overlay" id="library-detail-overlay"></div>
+      <div class="library-progress" id="library-progress"><div class="library-progress-fill" id="library-progress-fill"></div></div>
+      <div class="library-index" id="library-index">01 / ${String(Math.max(1,Math.ceil(books.length/10))).padStart(2,'0')}</div>
+      <div class="library-help">划过书脊有波浪 · 拖动旋转 · 滚轮浏览 · 点击取书 · 再点翻开</div>
+    </div></section>`;
+  if (!window.THREE){
+    $('#library-viewport').innerHTML = `<div class="library-fallback">${books.map(b =>
+      `<button onclick="setSkillDisplay('list')"><strong>${esc(b.name)}</strong><br><span>${esc(b.category)} · 切换到列表管理</span></button>`).join('')}</div>`;
+    return;
+  }
+  requestAnimationFrame(() => {
+    if (skillDisplay === 'library' && $('#library-viewport')) initLibrary3D(books);
+  });
+}
+
+function initLibrary3D(data){
+  const host = $('#library-viewport');
+  if (!host) return;
+  const T = window.THREE;
+  const renderer = new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.75));
+  renderer.setClearColor(0x000000,0);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  host.prepend(renderer.domElement);
+  renderer.domElement.setAttribute('aria-label','可交互的三维技能书柜');
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(36,1,.1,150);
+  const world = new T.Group();
+  const shelf = new T.Group();
+  scene.add(world); world.add(shelf);
+  scene.add(new T.HemisphereLight(0xb9dcff,0x07101c,1.65));
+  const key = new T.DirectionalLight(0xffffff,2.25); key.position.set(5,8,11); scene.add(key);
+  const cyan = new T.PointLight(0x42cfff,25,28); cyan.position.set(-7,3,7); scene.add(cyan);
+  const violet = new T.PointLight(0x8a68ff,18,25); violet.position.set(7,-4,5); scene.add(violet);
+
+  const starPositions = new Float32Array(360 * 3);
+  for (let i=0;i<360;i++){
+    starPositions[i*3] = (Math.random()-.5)*48;
+    starPositions[i*3+1] = (Math.random()-.5)*32;
+    starPositions[i*3+2] = -5-Math.random()*28;
+  }
+  const starGeo = new T.BufferGeometry(); starGeo.setAttribute('position',new T.BufferAttribute(starPositions,3));
+  const stars = new T.Points(starGeo,new T.PointsMaterial({color:0x8bc7ff,size:.035,transparent:true,opacity:.55}));
+  scene.add(stars);
+
+  const columns = host.clientWidth < 650 ? 8 : 12;
+  const rows = Math.ceil(data.length / columns);
+  const xStep = .5, yStep = 2.2, visibleRows = 3;
+  const rowY = row => 2.15 - row * yStep;
+  const maxScroll = Math.max(0,(rows-visibleRows)*yStep);
+  let scrollTarget = 0, targetRotX = -.05, targetRotY = -.14;
+  world.rotation.set(targetRotX,targetRotY,0);
+
+  const shelfWidth = columns*xStep + .8;
+  const boardMat = new T.MeshStandardMaterial({color:0x1a2c42,metalness:.78,roughness:.22,transparent:true,opacity:.92});
+  const backMat = new T.MeshStandardMaterial({color:0x254a6c,metalness:.35,roughness:.35,transparent:true,opacity:.13,side:T.DoubleSide});
+  const glowMat = new T.MeshBasicMaterial({color:0x55d7ff,transparent:true,opacity:.5});
+  for (let row=0;row<rows;row++){
+    const board = new T.Mesh(new T.BoxGeometry(shelfWidth,.07,1.62),boardMat);
+    board.position.set(0,rowY(row)-.935,.1); shelf.add(board);
+    const back = new T.Mesh(new T.PlaneGeometry(shelfWidth,2.15),backMat);
+    back.position.set(0,rowY(row)+.05,-.78); shelf.add(back);
+    const strip = new T.Mesh(new T.BoxGeometry(shelfWidth-.16,.014,.03),glowMat);
+    strip.position.set(0,rowY(row)-.9,.9); shelf.add(strip);
+  }
+  const fullHeight = Math.max(3,(rows-1)*yStep+3.1);
+  const middleY = rows ? (rowY(0)+rowY(rows-1))/2 : 0;
+  [-1,1].forEach(side => {
+    const post = new T.Mesh(new T.BoxGeometry(.065,fullHeight,.82),boardMat);
+    post.position.set(side*(shelfWidth/2-.04),middleY,-.12); shelf.add(post);
+  });
+
+  const maxAniso = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  function canvasTexture(canvas){
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = maxAniso;
+    return texture;
+  }
+  function grain(ctx,w,h,amount,alpha){
+    for (let i=0;i<amount;i++){
+      ctx.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'0,0,0'},${(Math.random()*alpha).toFixed(3)})`;
+      ctx.fillRect(Math.random()*w,Math.random()*h,1.4,1.4);
+    }
+  }
+  const grainCanvas=document.createElement('canvas'); grainCanvas.width=grainCanvas.height=128;
+  const grainCtx=grainCanvas.getContext('2d'); grain(grainCtx,128,128,2600,.5);
+  const grainTex=new T.CanvasTexture(grainCanvas);
+  grainTex.wrapS=grainTex.wrapT=T.RepeatWrapping; grainTex.repeat.set(2,3);
+
+  const pagesCanvas=document.createElement('canvas'); pagesCanvas.width=128; pagesCanvas.height=512;
+  const pagesCtx=pagesCanvas.getContext('2d');
+  pagesCtx.fillStyle='#efece4'; pagesCtx.fillRect(0,0,128,512);
+  for (let y=0;y<512;y+=2){
+    pagesCtx.fillStyle=`rgba(96,88,70,${(.04+Math.random()*.16).toFixed(3)})`;
+    pagesCtx.fillRect(0,y,128,1);
+  }
+  const pagesTex=canvasTexture(pagesCanvas);
+
+  const statusColorOf = book => book.broken || !book.inC ? '#ff8c94' : book.copy ? '#ffd074' : '#79f0c1';
+  function spineTexture(book,index,color){
+    const W=256,H=1024;
+    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+    const ctx=canvas.getContext('2d');
+    const grad=ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,color[2]); grad.addColorStop(.3,color[0]); grad.addColorStop(1,color[1]);
+    ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+    grain(ctx,W,H,9000,.16);
+    // 书脊两侧的弧形阴影，强化圆柱体积感
+    const edgeL=ctx.createLinearGradient(0,0,64,0);
+    edgeL.addColorStop(0,'rgba(0,0,0,.55)'); edgeL.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=edgeL; ctx.fillRect(0,0,64,H);
+    const edgeR=ctx.createLinearGradient(W,0,W-64,0);
+    edgeR.addColorStop(0,'rgba(0,0,0,.55)'); edgeR.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=edgeR; ctx.fillRect(W-64,0,64,H);
+    const sheen=ctx.createLinearGradient(0,0,W,0);
+    sheen.addColorStop(.32,'rgba(255,255,255,0)'); sheen.addColorStop(.5,'rgba(255,255,255,.13)'); sheen.addColorStop(.68,'rgba(255,255,255,0)');
+    ctx.fillStyle=sheen; ctx.fillRect(0,0,W,H);
+    // 烫金装饰线
+    [64,H-64].forEach(y=>{
+      ctx.fillStyle='rgba(232,209,158,.9)'; ctx.fillRect(34,y,W-68,3);
+      ctx.fillStyle='rgba(232,209,158,.4)'; ctx.fillRect(34,y+9,W-68,1.5);
+    });
+    ctx.textAlign='center';
+    ctx.fillStyle='rgba(255,255,255,.6)'; ctx.font='26px Segoe UI, sans-serif';
+    ctx.fillText('S K I L L',W/2,140);
+    ctx.font='22px Segoe UI, sans-serif'; ctx.fillStyle='rgba(255,255,255,.45)';
+    ctx.fillText(String(index+1).padStart(3,'0'),W/2,H-108);
+    // 竖排书名：沿书脊方向，自动缩放保证完整可读
+    ctx.save(); ctx.translate(W/2,H/2); ctx.rotate(Math.PI/2);
+    let size=64; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    while (ctx.measureText(book.name).width>H-330 && size>30){
+      size-=2; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    }
+    ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillText(book.name,0,4);
+    const ink=ctx.createLinearGradient(0,-size/2,0,size/2);
+    ink.addColorStop(0,'#ffffff'); ink.addColorStop(.55,'#f2f7ff'); ink.addColorStop(1,'#c9d9ea');
+    ctx.fillStyle=ink; ctx.fillText(book.name,0,0);
+    ctx.restore();
+    // 底部状态标记
+    ctx.fillStyle=statusColorOf(book);
+    ctx.beginPath(); ctx.arc(W/2,H-176,11,0,Math.PI*2); ctx.fill();
+    return canvasTexture(canvas);
+  }
+  function coverTexture(book,index,color){
+    const W=512,H=768;
+    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+    const ctx=canvas.getContext('2d');
+    const grad=ctx.createLinearGradient(0,0,W,H);
+    grad.addColorStop(0,color[2]); grad.addColorStop(.45,color[0]); grad.addColorStop(1,color[1]);
+    ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+    grain(ctx,W,H,12000,.14);
+    ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=2; ctx.strokeRect(28,28,W-56,H-56);
+    ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=1; ctx.strokeRect(38,38,W-76,H-76);
+    ctx.fillStyle='rgba(255,255,255,.65)'; ctx.font='20px Segoe UI, sans-serif';
+    ctx.fillText('SKILL MANAGER · COLLECTION',56,96);
+    ctx.fillStyle=statusColorOf(book); ctx.fillRect(56,124,72,5);
+    ctx.fillStyle='#f7fbff';
+    const words=book.name.split(/[-_\s]+/).filter(Boolean);
+    let size=54; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    const lines=[]; let line='';
+    const layout=()=>{ lines.length=0; line='';
+      words.forEach(word=>{
+        const next=line?`${line}-${word}`:word;
+        if (ctx.measureText(next).width>W-124 && line){ lines.push(line); line=word; } else line=next;
+      });
+      if (line) lines.push(line);
+    };
+    layout();
+    while (lines.length>5 && size>32){ size-=4; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`; layout(); }
+    lines.slice(0,6).forEach((text,i)=>ctx.fillText(text,56,300+i*(size+16),W-112));
+    ctx.fillStyle='rgba(255,255,255,.6)'; ctx.font='22px Segoe UI, sans-serif';
+    ctx.fillText(`${book.ms.length} AGENTS · VOL.${String(index+1).padStart(3,'0')}`,56,H-92);
+    const sheen=ctx.createLinearGradient(0,0,W,H*.7);
+    sheen.addColorStop(.35,'rgba(255,255,255,0)'); sheen.addColorStop(.5,'rgba(255,255,255,.09)'); sheen.addColorStop(.65,'rgba(255,255,255,0)');
+    ctx.fillStyle=sheen; ctx.fillRect(0,0,W,H);
+    return canvasTexture(canvas);
+  }
+  function printPage(ctx,book,W,H,titleSize,bodySize){
+    ctx.fillStyle='#f4f0e6'; ctx.fillRect(0,0,W,H);
+    grain(ctx,W,H,5000,.05);
+    ctx.fillStyle='#33404f'; ctx.font=`700 ${titleSize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    ctx.fillText(book.name,46,100,W-92);
+    ctx.fillStyle='#b08a4a'; ctx.fillRect(46,126,64,3);
+    ctx.fillStyle='#5d6672'; ctx.font=`${bodySize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    const text=book.description || '这本 Skill 还没有填写说明。';
+    const chars=[...text]; let line='',y=196;
+    const lineH=bodySize*1.65;
+    chars.forEach(ch=>{
+      if (ctx.measureText(line+ch).width>W-104 || ch==='\n'){ ctx.fillText(line,46,y); y+=lineH; line=ch==='\n'?'':ch; }
+      else line+=ch;
+    });
+    if (line && y<H-110) ctx.fillText(line,46,y);
+    // 页脚
+    ctx.strokeStyle='rgba(90,100,115,.25)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(46,H-92); ctx.lineTo(W-46,H-92); ctx.stroke();
+    ctx.fillStyle='rgba(90,100,115,.55)'; ctx.font='18px Segoe UI, sans-serif';
+    ctx.fillText('SKILL MANAGER · SPATIAL LIBRARY',46,H-58);
+  }
+  function innerTexture(book){
+    const W=512,H=768;
+    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+    printPage(canvas.getContext('2d'),book,W,H,34,24);
+    return canvasTexture(canvas);
+  }
+  function pageTexture(book){
+    const W=512,H=768;
+    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+    printPage(canvas.getContext('2d'),book,W,H,30,22);
+    return canvasTexture(canvas);
+  }
+
+  // 圆角封面（带轻微倒角，让边缘能接到高光）
+  const coverGeoCache=new Map();
+  function coverGeometry(d,h,flip){
+    const key=`${d.toFixed(3)}|${h.toFixed(3)}|${flip?1:0}`;
+    if (coverGeoCache.has(key)) return coverGeoCache.get(key);
+    const w=d,r=.05,x=-w/2,y=-h/2;
+    const shape=new T.Shape();
+    shape.moveTo(x+r,y);
+    shape.lineTo(x+w-r,y); shape.quadraticCurveTo(x+w,y,x+w,y+r);
+    shape.lineTo(x+w,y+h-r); shape.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    shape.lineTo(x+r,y+h); shape.quadraticCurveTo(x,y+h,x,y+h-r);
+    shape.lineTo(x,y+r); shape.quadraticCurveTo(x,y,x+r,y);
+    const geo=new T.ExtrudeGeometry(shape,{depth:.02,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2,steps:1,curveSegments:5});
+    geo.rotateY(flip?-Math.PI/2:Math.PI/2);
+    coverGeoCache.set(key,geo); return geo;
+  }
+  const headbandGeo=new T.CylinderGeometry(.013,.013,1,8); headbandGeo.rotateZ(Math.PI/2);
+  const headbandMat=new T.MeshStandardMaterial({color:0xc9a86a,metalness:.65,roughness:.35});
+  const rim=new T.DirectionalLight(0x9fd8ff,1.1); rim.position.set(-6,3,-4); scene.add(rim);
+
+  const clickTargets = [], bookGroups = [];
+  data.forEach((book,index) => {
+    let hash=0; for (let i=0;i<book.name.length;i++) hash=((hash<<5)-hash+book.name.charCodeAt(i))|0;
+    const color=BOOK_COLORS[Math.abs(hash)%BOOK_COLORS.length];
+    const row=Math.floor(index/columns), col=index%columns;
+    const inRow=Math.min(columns,data.length-row*columns);
+    const t=.19+(index%4)*.032, h=1.58+(index%5)*.075, d=1.04+(index%3)*.055;
+    const r=t*.5;
+    const group=new T.Group();
+    const cloth={metalness:.06,roughness:.52,clearcoat:.32,clearcoatRoughness:.42,bumpMap:grainTex,bumpScale:.0035};
+    const spineMat=new T.MeshPhysicalMaterial({...cloth,map:spineTexture(book,index,color),emissive:new T.Color(color[0]),emissiveIntensity:0,side:T.DoubleSide});
+    const coverMat=new T.MeshPhysicalMaterial({...cloth,color:color[0]});
+    const darkMat=new T.MeshPhysicalMaterial({...cloth,color:color[1]});
+    const pagesMat=new T.MeshStandardMaterial({map:pagesTex,roughness:.92,metalness:0});
+    // 书页芯
+    const pagesMats=[new T.MeshStandardMaterial({map:pageTexture(book),roughness:.9}),pagesMat,pagesMat,pagesMat,pagesMat,pagesMat];
+    const pages=new T.Mesh(new T.BoxGeometry(t-.05,h-.07,d-.1),pagesMats);
+    pages.position.z=-.035; group.add(pages);
+    // 圆弧书脊，书名直接印在书脊上
+    const spine=new T.Mesh(new T.CylinderGeometry(r,r,h,20,1,true,-Math.PI/2,Math.PI),spineMat);
+    spine.position.z=d/2-r*.6; group.add(spine);
+    // 前后封面 + 封面印刷 + 内页
+    const frontPivot=new T.Group(); frontPivot.position.set(t/2+.012,0,d/2-.012);
+    const front=new T.Mesh(coverGeometry(d,h,false),coverMat);
+    front.position.z=-d/2;
+    const coverArt=new T.Mesh(new T.PlaneGeometry(d-.03,h-.03),new T.MeshPhysicalMaterial({map:coverTexture(book,index,color),metalness:.05,roughness:.46,clearcoat:.4,clearcoatRoughness:.3}));
+    coverArt.rotation.y=Math.PI/2; coverArt.position.set(.03,0,-d/2);
+    const innerArt=new T.Mesh(new T.PlaneGeometry(d-.06,h-.06),new T.MeshStandardMaterial({map:innerTexture(book),roughness:.9}));
+    innerArt.rotation.y=-Math.PI/2; innerArt.position.set(-.008,0,-d/2);
+    frontPivot.add(front,coverArt,innerArt); group.add(frontPivot);
+    const back=new T.Mesh(coverGeometry(d,h,true),darkMat); back.position.x=-t/2-.012; group.add(back);
+    // 书脊上下堵头布
+    [-1,1].forEach(s=>{
+      const band=new T.Mesh(headbandGeo,headbandMat);
+      band.scale.x=t*.82; band.position.set(0,s*(h/2-.035),d/2-r*.35); group.add(band);
+    });
+    group.position.set((col-(inRow-1)/2)*xStep,rowY(row)-.88+h/2,.02+(index%3)*.02);
+    const baseRotY=(index%5-2)*.014, baseRotZ=(index%7-3)*.004;
+    group.rotation.set(0,baseRotY,baseRotZ);
+    group.userData={data:book,index,frontPivot,spineMat,baseRotY,baseRotZ,baseParent:shelf,basePosition:group.position.clone(),baseQuaternion:group.quaternion.clone(),baseScale:group.scale.clone()};
+    // 隐形热区：填满整个书位，点在书的空隙上也能命中
+    const hitbox=new T.Mesh(new T.BoxGeometry(xStep*.98,h+.06,d+.5),new T.MeshBasicMaterial({visible:false}));
+    hitbox.position.z=.1;
+    group.add(hitbox);
+    [pages,spine,front,coverArt,back,hitbox].forEach(mesh => { mesh.userData.book=group; clickTargets.push(mesh); });
+    shelf.add(group); bookGroups.push(group);
+  });
+
+  const raycaster=new T.Raycaster(), pointer=new T.Vector2();
+  const tooltip=$('#library-hover'), selectionCard=$('#library-selection'), overlay=$('#library-detail-overlay');
+  const progress=$('#library-progress'), progressFill=$('#library-progress-fill'), indexLabel=$('#library-index');
+  let selected=null, stage='', coverTarget=0, detailTimer=null, raf=0, disposed=false;
+  let down=null, dragged=false;
+  let hoverX=0, hoverActive=false, hoverStrength=0, hoveredBook=null;
+  const hoverPlane=new T.Plane(new T.Vector3(0,0,1),-.6), hoverPoint=new T.Vector3();
+  const targetPosition=new T.Vector3(), targetScale=new T.Vector3(), targetQuaternion=new T.Quaternion();
+
+  function fit(){
+    if (disposed || !host.clientWidth || !host.clientHeight) return;
+    const w=host.clientWidth,h=host.clientHeight;
+    camera.aspect=w/h;
+    const fitW=shelfWidth/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect)*1.08;
+    const fitH=((visibleRows-1)*yStep+2.75)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
+    camera.position.set(0,.1,Math.max(7.5,fitW,fitH)); camera.lookAt(0,0,0); camera.updateProjectionMatrix();
+    renderer.setSize(w,h,false);
+  }
+  const resizeObserver=new ResizeObserver(fit); resizeObserver.observe(host); fit();
+
+  function hit(event){
+    const rect=renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+    raycaster.setFromCamera(pointer,camera);
+    const hits=raycaster.intersectObjects(clickTargets,false);
+    return hits.length ? hits[0].object.userData.book : null;
+  }
+  function hideHover(){ tooltip.style.display='none'; }
+  function pointerDown(event){
+    if (event.button!==0) return;
+    down={x:event.clientX,y:event.clientY,rx:targetRotX,ry:targetRotY}; dragged=false;
+    hoverActive=false; hoveredBook=null;
+    host.classList.add('dragging'); renderer.domElement.setPointerCapture(event.pointerId); hideHover();
+  }
+  function pointerMove(event){
+    if (down){
+      const dx=event.clientX-down.x,dy=event.clientY-down.y;
+      if (Math.abs(dx)+Math.abs(dy)>5) dragged=true;
+      if (dragged){
+        targetRotY=down.ry+dx*.0045;
+        targetRotX=T.MathUtils.clamp(down.rx+dy*.003,-.28,.22);
+      }
+      return;
+    }
+    const book=hit(event);
+    hoveredBook=book;
+    // 把指针投射到书脊所在的平面，驱动「浪花」波浪中心
+    const rect0=renderer.domElement.getBoundingClientRect();
+    pointer.set(((event.clientX-rect0.left)/rect0.width)*2-1,-((event.clientY-rect0.top)/rect0.height)*2+1);
+    raycaster.setFromCamera(pointer,camera);
+    if (raycaster.ray.intersectPlane(hoverPlane,hoverPoint)){
+      const local=shelf.worldToLocal(hoverPoint.clone());
+      hoverX=local.x; hoverActive=true;
+    } else hoverActive=false;
+    renderer.domElement.style.cursor=book?'pointer':'grab';
+    if (book){
+      const rect=host.getBoundingClientRect();
+      tooltip.textContent=book.userData.data.name;
+      tooltip.style.left=`${Math.min(host.clientWidth-170,Math.max(8,event.clientX-rect.left+13))}px`;
+      tooltip.style.top=`${Math.max(8,event.clientY-rect.top-30)}px`; tooltip.style.display='block';
+    } else hideHover();
+  }
+  function pointerUp(event){
+    if (down && !dragged){ const book=hit(event); if (book) selectBook(book); }
+    down=null; dragged=false; host.classList.remove('dragging');
+    try{ renderer.domElement.releasePointerCapture(event.pointerId); }catch(e){}
+  }
+  function wheel(event){
+    if (event.target.closest('.library-detail-overlay,.library-selection')) return;
+    event.preventDefault();
+    if (selected) return;
+    scrollTarget=T.MathUtils.clamp(scrollTarget+event.deltaY*.0048,0,maxScroll);
+  }
+  renderer.domElement.addEventListener('pointerdown',pointerDown);
+  renderer.domElement.addEventListener('pointermove',pointerMove);
+  renderer.domElement.addEventListener('pointerup',pointerUp);
+  renderer.domElement.addEventListener('pointercancel',pointerUp);
+  renderer.domElement.addEventListener('pointerleave',()=>{if(!down)hideHover(); hoverActive=false; hoveredBook=null;});
+  host.addEventListener('wheel',wheel,{passive:false});
+
+  function renderDetail(book){
+    const status=!book.inC||book.broken?'err':book.copy?'warn':'';
+    const statusColor=status==='err'?'#ff8c94':status==='warn'?'#ffd074':'#72dcb2';
+    const text=!book.inC?'中心库源目录已丢失':book.broken?`${book.broken} 个挂载已失效`:book.copy?`${book.copy} 个实体副本待整理`:'所有挂载均正常连接中心库';
+    const n=book.name, ms=book.ms;
+    overlay.innerHTML=`<div class="open-book" id="library-detail" style="${bookTheme(n)};--status:${statusColor}">
+      <div class="detail-cover"><span class="eyebrow">SKILL MANAGER · COLLECTION</span><h3>${esc(n)}</h3><span class="vol">SPATIAL LIBRARY EDITION</span></div>
+      <div class="detail-page"><div style="display:flex;align-items:center"><span class="label">Skill 藏书详情</span><span style="flex:1"></span>
+        <button class="sm ghost" onclick="closeLibraryBook()">合上书本 ×</button></div>
+        <div class="desc">${esc(book.description || '这本 Skill 还没有填写说明。')}</div>
+        <div class="detail-stats"><div class="detail-stat"><b>${ms.length}</b><span>挂载 Agent</span></div><div class="detail-stat"><b>${ms.filter(m=>m.kind==='link').length}</b><span>正常链接</span></div><div class="detail-stat"><b>${book.copy+book.broken}</b><span>待处理</span></div></div>
+        <div class="detail-agents">${ms.map(m=>`<span class="detail-agent">${esc(m.agent)} · ${m.kind==='link'?'链接':m.kind==='copy'?'副本':'死链'}</span>`).join('') || '<span class="detail-agent">尚未挂载</span>'}</div>
+        <div class="detail-status ${status}">${text}</div>
+        <div class="library-actions"><button class="sm ghost" onclick="closeLibraryBook()">放回书架</button>
+          ${book.inC?`<button class="sm ghost" style="color:#ff9aa1" onclick='askRemoveSkill(${JSON.stringify(n).replace(/'/g,"&#39;")})'>从中心库移除</button>`:''}</div>
+      </div></div>`;
+  }
+  function restoreBook(book){
+    book.userData.baseParent.add(book);
+    book.position.copy(book.userData.basePosition);
+    book.quaternion.copy(book.userData.baseQuaternion);
+    book.scale.copy(book.userData.baseScale);
+    book.userData.frontPivot.rotation.y=0;
+  }
+  function selectBook(book){
+    if (selected===book){ if(stage==='floating') openSelected(); return; }
+    clearTimeout(detailTimer);
+    if (selected) restoreBook(selected);
+    selected=book; stage='floating'; coverTarget=0;
+    scene.attach(book); overlay.classList.remove('show'); selectionCard.classList.add('show');
+    $('#selection-name').textContent=book.userData.data.name; hideHover(); hoveredBook=null;
+  }
+  function openSelected(){
+    if (!selected || stage==='returning') return;
+    stage='opening'; coverTarget=-2.75; selectionCard.classList.remove('show'); hideHover();
+    clearTimeout(detailTimer);
+    detailTimer=setTimeout(()=>{
+      if (!selected || disposed) return;
+      stage='open'; renderDetail(selected.userData.data); overlay.classList.add('show');
+    },460);
+  }
+  function closeSelected(immediate=false){
+    clearTimeout(detailTimer); overlay.classList.remove('show'); selectionCard.classList.remove('show'); coverTarget=0;
+    if (!selected){stage='';return;}
+    const book=selected;
+    if (immediate){restoreBook(book);selected=null;stage='';return;}
+    stage='returning'; book.userData.baseParent.attach(book);
+  }
+  function reset(){
+    closeSelected(true); scrollTarget=0; shelf.position.y=0;
+    targetRotX=-.06; targetRotY=-.12;
+  }
+
+  function animate(){
+    if (disposed) return;
+    raf=requestAnimationFrame(animate);
+    const time=performance.now()*.001;
+    world.rotation.x+=(targetRotX-world.rotation.x)*.075;
+    world.rotation.y+=(targetRotY-world.rotation.y)*.075;
+    shelf.position.y+=(scrollTarget-shelf.position.y)*.085;
+    stars.rotation.y=time*.004;
+    // 鼠标横向划过：书本像浪花一样依次倾倒、抽出，再回弹
+    hoverStrength+=(((hoverActive&&!selected)?1:0)-hoverStrength)*.07;
+    for (const g of bookGroups){
+      if (g===selected) continue;
+      const ud=g.userData, bx=ud.basePosition.x, dx=bx-hoverX;
+      const infl=hoverStrength*Math.exp(-(dx*dx)/1.45);
+      const wave=Math.sin(time*6.5-bx*2.1);
+      const isHover=g===hoveredBook;
+      const pull=infl*(.3+.06*wave)+(isHover?.18:0);
+      g.position.z+=(ud.basePosition.z+pull-g.position.z)*.14;
+      g.position.y+=(ud.basePosition.y+infl*.04-g.position.y)*.14;
+      g.rotation.z+=(ud.baseRotZ-infl*(.3+.1*wave)-g.rotation.z)*.12;
+      g.rotation.y+=(ud.baseRotY+infl*.22-g.rotation.y)*.12;
+      const glow=isHover?.5:infl*.16;
+      ud.spineMat.emissiveIntensity+=(glow-ud.spineMat.emissiveIntensity)*.12;
+    }
+    if (selected){
+      const book=selected;
+      if (stage==='floating'||stage==='opening'||stage==='open'){
+        const open=stage==='opening'||stage==='open';
+        targetPosition.set(open?-1.9:0,open?.05:Math.sin(time*1.6)*.06,camera.position.z*.46);
+        targetQuaternion.setFromEuler(new T.Euler(-.04,open?-Math.PI/2-.08:-Math.PI/2+.14,0));
+        const scale=open?1.65:1.35; targetScale.setScalar(scale);
+        book.position.lerp(targetPosition,.075); book.quaternion.slerp(targetQuaternion,.08); book.scale.lerp(targetScale,.08);
+        book.userData.frontPivot.rotation.y+=(coverTarget-book.userData.frontPivot.rotation.y)*.105;
+      } else if (stage==='returning'){
+        book.position.lerp(book.userData.basePosition,.1);
+        book.quaternion.slerp(book.userData.baseQuaternion,.1);
+        book.scale.lerp(book.userData.baseScale,.1);
+        book.userData.frontPivot.rotation.y*=.78;
+        if (book.position.distanceTo(book.userData.basePosition)<.012 && Math.abs(book.userData.frontPivot.rotation.y)<.015){
+          restoreBook(book); selected=null; stage='';
+        }
+      }
+    }
+    const ratio=maxScroll?scrollTarget/maxScroll:0;
+    const visible=Math.min(1,visibleRows/Math.max(1,rows));
+    progress.style.display=maxScroll?'':'none'; indexLabel.style.display=maxScroll?'':'none';
+    progressFill.style.height=`${Math.max(12,visible*100)}%`;
+    progressFill.style.top=`${ratio*(100-Math.max(12,visible*100))}%`;
+    indexLabel.textContent=`${String(Math.min(rows,Math.floor(scrollTarget/yStep)+1)).padStart(2,'0')} / ${String(rows).padStart(2,'0')}`;
+    renderer.render(scene,camera);
+  }
+
+  libraryRuntime={
+    dispose(){
+      disposed=true; cancelAnimationFrame(raf); clearTimeout(detailTimer); resizeObserver.disconnect();
+      const geometries=new Set(),materials=new Set(),textures=new Set();
+      scene.traverse(obj=>{
+        if(obj.geometry)geometries.add(obj.geometry);
+        if(obj.material)(Array.isArray(obj.material)?obj.material:[obj.material]).forEach(mat=>{
+          materials.add(mat); if(mat.map)textures.add(mat.map);
+        });
+      });
+      textures.forEach(t=>t.dispose()); materials.forEach(m=>m.dispose()); geometries.forEach(g=>g.dispose());
+      renderer.dispose();
+    },
+    reset,
+    close:closeSelected,
+    open:openSelected,
+    select(name){const book=bookGroups.find(g=>g.userData.data.name===name);if(book)selectBook(book);}
+  };
+  animate();
 }
 
 function renderSkills(){
-  if (skillView === 'agent') return renderByAgent();
+  if (skillView === 'agent'){ destroyLibrary(); return renderByAgent(); }
   const q = ($('#q-skill').value || '').trim().toLowerCase();
   const DESC = {};
   (S.central.skills || []).forEach(c => { DESC[c.name] = c.description || ''; });
@@ -1119,9 +2118,8 @@ function renderSkills(){
   ];
   $('#skill-hint').textContent = `${Object.keys(byName).length} 个不同 skill · ${S.mounts.length} 个挂载点`;
 
-  let out = '';
   classes.forEach(c => {
-    let names = Object.keys(byName).filter(n => {
+    c.names = Object.keys(byName).filter(n => {
       const has = cen.includes(n);
       const onlyCopy = byName[n].every(m => m.kind === 'copy');
       const allBroken = byName[n].every(m => m.kind === 'broken');
@@ -1129,11 +2127,17 @@ function renderSkills(){
       if (c.key === 'fav')  return !has && onlyCopy;
       return !has && allBroken;
     }).sort();
-    if (q) names = names.filter(n => n.toLowerCase().includes(q));
-    if (!names.length) return;
+    if (q) c.names = c.names.filter(n => n.toLowerCase().includes(q));
+  });
+  if (skillDisplay === 'library') return renderLibrary(classes, byName, DESC, cen);
+  destroyLibrary();
 
+  let out = '';
+  classes.forEach(c => {
+    const names = c.names;
+    if (!names.length) return;
     out += `<div class="sect">
-      <div class="sect-h"><h2>${c.title}</h2><span class="chip">${names.length}</span>
+      <div class="sect-h"><h3>${c.title}</h3><span class="chip">${names.length}</span>
         <span class="hint">${c.hint}</span></div>
       <div class="skgrid2">
       ${names.map(n => {
@@ -2561,12 +3565,18 @@ function toast(kind, msg){
 
 const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', git:'备份'};
 function switchPanel(id){
+  if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('on', x.dataset.p === id));
   document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + id));
   $('#ptitle').textContent = PTITLE[id] || id;
-  if (id === 'diag') requestAnimationFrame(renderStar);
+  if (id === 'diag' && !STAR) requestAnimationFrame(renderStar);
 }
 document.querySelectorAll('.nav-i').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
+if (PTITLE[location.hash.slice(1)]) switchPanel(location.hash.slice(1));
+window.addEventListener('hashchange', () => {
+  const id = location.hash.slice(1);
+  if (PTITLE[id]) switchPanel(id);
+});
 
 load();
 </script>
