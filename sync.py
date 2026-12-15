@@ -8,7 +8,7 @@ import base64, json, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(r"D:\devtool-hub")
-REPO = "gjh66699/skill-manager"
+REPO = "gjh66699/skills-manager"
 BRANCH = "main"
 
 # 要同步的文件：全部源码与文档，排除运行时数据

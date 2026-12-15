@@ -1,6 +1,6 @@
 <div align="center">
 
-# Skill Manager
+# Skills Manager
 
 **One skill library for every AI coding agent on your machine.**
 
@@ -8,16 +8,16 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
 [![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
-[![test](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skill-manager/actions/workflows/test.yml)
-[![Stars](https://img.shields.io/github/stars/gjh66699/skill-manager?style=social)](https://github.com/gjh66699/skill-manager/stargazers)
+[![test](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml)
+[![Stars](https://img.shields.io/github/stars/gjh66699/skill-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
 
 [English](#english) · [中文](#中文)
 
-<img src="docs/dashboard.png" alt="Skill Manager dashboard" width="100%">
+<img src="docs/dashboard.png" alt="Skills Manager dashboard" width="100%">
 
 ```bash
-git clone https://github.com/gjh66699/skill-manager.git
-cd skill-manager
+git clone https://github.com/gjh66699/skills-manager.git
+cd skills-manager
 python hub.py            # → http://127.0.0.1:8899
 ```
 
@@ -89,8 +89,8 @@ Let your agent manage everything by itself. No dashboard needed, no HTTP service
 Python 3.11+. **Zero third-party dependencies** — the MCP server speaks the stdio protocol directly.
 
 ```bash
-git clone https://github.com/gjh66699/skill-manager.git
-cd skill-manager
+git clone https://github.com/gjh66699/skills-manager.git
+cd skills-manager
 python hub.py --port 8899
 ```
 
@@ -253,8 +253,8 @@ python -m unittest discover -s tests -v    # 自检工具定义
 需要 Python 3.11+，**零第三方依赖**。
 
 ```bash
-git clone https://github.com/gjh66699/skill-manager.git
-cd skill-manager
+git clone https://github.com/gjh66699/skills-manager.git
+cd skills-manager
 python hub.py --port 8899
 ```
 
