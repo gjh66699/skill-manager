@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""管理 Skill Manager 的开机自启
+"""管理 Skills Manager 的开机自启
 
 用法：
     python autostart.py on     开启
@@ -31,7 +31,7 @@ def enable():
     lnk.Arguments = f'"{LAUNCH}" --silent'
     lnk.WorkingDirectory = str(HUB)
     lnk.IconLocation = f"{ICO},0"
-    lnk.Description = "Skill Manager 开机静默启动"
+    lnk.Description = "Skills Manager 开机静默启动"
     lnk.save()
     print("已开启开机自启")
     print("  快捷方式:", LNK)
