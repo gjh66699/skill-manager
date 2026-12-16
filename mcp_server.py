@@ -30,11 +30,12 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="repla
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hub  # noqa: E402
+import catalog  # noqa: E402
 
 # 工具 annotations 是 2025-06-18 引入的，声明旧版本会让客户端忽略它们
 PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
-SERVER_INFO = {"name": "skill-manager", "version": "1.0.0"}
+SERVER_INFO = {"name": "skill-manager", "version": "1.1.0"}
 
 
 def log(msg):
@@ -61,12 +62,154 @@ TOOLS = [
       {"only_enabled": {"type": "boolean", "description": "只看已启用的，默认 false"}}),
 
     T("list_skills",
-      "列出中心库里的所有 skill 名称和描述。用户问『中心库有哪些 skill』时用。",
-      {"filter": {"type": "string", "description": "按名字/描述过滤，可选"}}),
+      "【L1 发现】列出中心库技能，默认分页（每页 20），只返回 name、简短描述、分类和版本，"
+      "不含 SKILL.md 正文 —— 这是渐进式加载的第一层。翻页用 next_offset。"
+      "要找特定技能请用 search_skills；确定要用某个技能后再用 get_skill_instructions 读正文。",
+      {"filter": {"type": "string", "description": "按名字/描述做搜索，等价于 search_skills，可选"},
+       "category": {"type": "string", "description": "按分类过滤，如 frontend / 3d-rendering / scientific-research"},
+       "tag": {"type": "string", "description": "按标签过滤，可选"},
+       "limit": {"type": "integer", "description": "每页条数，默认 20，最大 100"},
+       "offset": {"type": "integer", "description": "分页偏移，默认 0"},
+       "full_desc": {"type": "boolean", "description": "返回完整描述，默认 false（裁剪到 200 字符）"}}),
+
+    # ---------- 渐进式加载 L1 / L2 / L3 ----------
+    T("search_skills",
+      "【L1 发现】按关键词搜索中心库技能，支持中文查询（会自动匹配英文描述）"
+      "和分类过滤，按相关度排序、分页返回，只含元数据不含正文。"
+      "任务开始时先用它找出该用哪些技能。",
+      {"query": {"type": "string", "description": "关键词，如『三维 渲染』『相机标定』『react 测试』"},
+       "category": {"type": "string", "description": "限定分类，可选"},
+       "limit": {"type": "integer", "description": "每页条数，默认 10，最大 50"},
+       "offset": {"type": "integer", "description": "分页偏移，默认 0"}},
+      ["query"]),
+
+    T("get_skill_metadata",
+      "【L1 详情】取单个技能的完整元数据：版本、许可证、分类、标签、依赖、上游来源、"
+      "兼容性声明、SKILL.md 体积和可用资源目录。不返回正文。"
+      "决定要不要加载某技能前先看这个。",
+      {"name": {"type": "string", "description": "技能名（中心库目录名）"}},
+      ["name"]),
+
+    T("get_skill_instructions",
+      "【L2 加载】读取某个技能的 SKILL.md 正文指令。默认最多 8000 字符，"
+      "超长时返回 truncated 和 next_offset，可分段续读。"
+      "只在确定当前任务需要该技能时调用 —— 不要一次性读取多个技能。",
+      {"name": {"type": "string", "description": "技能名"},
+       "max_chars": {"type": "integer", "description": "本次最多返回字符数，默认 8000"},
+       "offset": {"type": "integer", "description": "续读偏移，默认 0"}},
+      ["name"]),
+
+    T("list_skill_resources",
+      "【L3 索引】列出某个技能附带哪些资源（references / scripts / examples / assets 等）"
+      "及各自大小，只列清单不读内容。按需加载的第三层。",
+      {"name": {"type": "string", "description": "技能名"}},
+      ["name"]),
+
+    T("read_skill_resource",
+      "【L3 加载】读取某个技能下的一个资源文件（如 references/xxx.md、scripts/xxx.py）。"
+      "只能读该技能目录内的文件，默认最多 12000 字符，超长可分段续读。"
+      "详细技术资料、公式、代码示例应通过它按需读取，而不是全量塞进上下文。",
+      {"name": {"type": "string", "description": "技能名"},
+       "path": {"type": "string", "description": "技能目录内的相对路径，如 references/evidence.md"},
+       "max_chars": {"type": "integer", "description": "本次最多返回字符数，默认 12000"},
+       "offset": {"type": "integer", "description": "续读偏移，默认 0"}},
+      ["name", "path"]),
+
+    T("list_categories",
+      "列出技能分类体系及每个分类下有哪些技能。用于了解中心库整体覆盖，"
+      "或按分类挑选任务需要的技能。"),
+
+    # ---------- 质量与治理 ----------
+    T("validate_skill",
+      "按 Agent Skills 规范校验技能：frontmatter 完整性、name/description 规范、"
+      "正文引用的文件是否存在。导入新技能后或排查技能不生效时用。",
+      {"name": {"type": "string", "description": "技能名；不填则校验全部（最多 100 个）"}}),
+
+    T("detect_duplicates",
+      "检测中心库里的重复技能：SKILL.md 内容完全相同、描述高度相似、"
+      "或上游来源相同。用于清理冗余，避免上下文里出现功能重叠的技能。",
+      {"threshold": {"type": "number", "description": "描述相似度阈值 0~1，默认 0.82"}}),
+
+    T("check_dependencies",
+      "检查技能依赖：catalog 里声明的依赖是否都在中心库，以及正文里跨技能引用了谁。"
+      "返回加载顺序。",
+      {"name": {"type": "string", "description": "技能名"}},
+      ["name"]),
+
+    T("check_compatibility",
+      "检查技能兼容性：版本、许可证、声明的运行前提、附带的脚本运行时、"
+      "以及当前挂载到了哪些 agent。",
+      {"name": {"type": "string", "description": "技能名"},
+       "agent": {"type": "string", "description": "检查是否挂载到指定 agent，可选"}},
+      ["name"]),
+
+    T("set_skill_metadata",
+      "设置技能的人工元数据：分类、标签、依赖、上游来源、备注。"
+      "标签决定技能能否被中文查询搜到 —— 英文描述的技能应补上中文标签。"
+      "传了 categories 视为人工分类，之后不会被自动分类覆盖。",
+      {"name": {"type": "string", "description": "技能名"},
+       "categories": {"type": "array", "items": {"type": "string"},
+                      "description": "分类 id 列表，可选"},
+       "tags": {"type": "array", "items": {"type": "string"}, "description": "标签列表，可选"},
+       "depends_on": {"type": "array", "items": {"type": "string"}, "description": "依赖的技能名，可选"},
+       "upstream": {"type": "object", "description": "上游来源，如 {\"type\":\"git\",\"ref\":\"https://...\"}，可选"},
+       "notes": {"type": "string", "description": "备注，可选"}},
+      ["name"]),
+
+    # ---------- 项目技能配置 ----------
+    T("list_projects",
+      "列出所有项目技能配置（Project Skill Profile）及各自启用、缺失的技能。"
+      "不同项目可以有不同的技能集合，不需要复制技能文件。"),
+
+    T("get_project_profile",
+      "取某个项目的技能配置：声明的技能、被禁用的技能、依赖解析后实际启用的集合、"
+      "以及中心库里缺失的技能。Worker 派发时用它确定该任务该加载哪些技能。",
+      {"project": {"type": "string", "description": "项目 id，如 saot / web-app"}},
+      ["project"]),
+
+    T("set_project_profile",
+      "创建或更新项目技能配置。skills 传技能名列表（引用中心库，不复制文件）。"
+      "disabled 里的技能即使被依赖解析拉到也会被排除。",
+      {"project": {"type": "string", "description": "项目 id"},
+       "name": {"type": "string", "description": "显示名，可选"},
+       "path": {"type": "string", "description": "项目目录路径，可选"},
+       "skills": {"type": "array", "items": {"type": "string"}, "description": "要启用的技能名列表，可选"},
+       "disabled": {"type": "array", "items": {"type": "string"}, "description": "要禁用的技能名列表，可选"},
+       "recommend": {"type": "array", "items": {"type": "string"}, "description": "备选技能名列表，可选"},
+       "notes": {"type": "string", "description": "备注，可选"}},
+      ["project"]),
+
+    T("remove_project_profile",
+      "【破坏性】删除一个项目技能配置。只删配置，中心库和任何 agent 目录都不动。",
+      {"project": {"type": "string", "description": "项目 id"}},
+      ["project"]),
+
+    T("export_project_profile",
+      "把项目技能配置导出成可移植 JSON（只含技能名），用于跨机器或跨 Agent 复用。",
+      {"project": {"type": "string", "description": "项目 id"}},
+      ["project"]),
+
+    T("import_project_profile",
+      "导入一份项目技能配置 JSON。导入方按自己的中心库解析技能名，"
+      "中心库里没有的会在返回里列为 missing。",
+      {"profile": {"type": "object", "description": "export_project_profile 返回的 JSON"},
+       "overwrite": {"type": "boolean", "description": "同名配置已存在时是否覆盖，默认 false"}},
+      ["profile"]),
+
+    T("recommend_skills_for_project",
+      "按项目目录里的真实信号（依赖清单、文件类型）推荐技能，按相关度排序。"
+      "新建项目或不确定该启用哪些技能时用。",
+      {"path": {"type": "string", "description": "项目目录的绝对路径"},
+       "limit": {"type": "integer", "description": "返回条数，默认 15"}},
+      ["path"]),
 
     T("agent_skills",
-      "查看某个 agent 具体挂了哪些 skill。用户问『Codex 现在有哪些 skill』时用。",
-      {"agent": {"type": "string", "description": "agent id，如 workbuddy / codex / cursor"}},
+      "查看某个 agent 具体挂了哪些 skill。默认分页（每页 30），"
+      "只要名字和类型（link / copy）。用户问『Codex 现在有哪些 skill』时用。",
+      {"agent": {"type": "string", "description": "agent id，如 workbuddy / codex / cursor"},
+       "filter": {"type": "string", "description": "按 skill 名过滤，可选"},
+       "limit": {"type": "integer", "description": "每页条数，默认 30，最大 200"},
+       "offset": {"type": "integer", "description": "分页偏移，默认 0"}},
       ["agent"]),
 
     T("diagnose",
@@ -238,6 +381,27 @@ _TOOL_ANN = {
     "agent_probe":         (True,  False, True,  False),
     "git_status":          (True,  False, True,  False),
 
+    # ---- 渐进式加载 L1/L2/L3 与治理查询：全部只读 ----
+    "search_skills":           (True, False, True, False),
+    "get_skill_metadata":      (True, False, True, False),
+    "get_skill_instructions":  (True, False, True, False),
+    "list_skill_resources":    (True, False, True, False),
+    "read_skill_resource":     (True, False, True, False),
+    "list_categories":         (True, False, True, False),
+    "validate_skill":          (True, False, True, False),
+    "detect_duplicates":       (True, False, True, False),
+    "check_dependencies":      (True, False, True, False),
+    "check_compatibility":     (True, False, True, False),
+    "list_projects":           (True, False, True, False),
+    "get_project_profile":     (True, False, True, False),
+    "export_project_profile":  (True, False, True, False),
+    "recommend_skills_for_project": (True, False, True, False),
+
+    # ---- 元数据写入：只改 D:\devtool-hub\catalog.json，不动技能文件 ----
+    "set_skill_metadata":      (False, False, True, False),
+    "set_project_profile":     (False, False, True, False),
+    "import_project_profile":  (False, False, False, False),
+
     # ---- 新增/补齐：只往空位放东西，幂等 ----
     "import_skill":        (False, False, False, False),
     "mount_skill":         (False, False, True,  False),
@@ -260,6 +424,7 @@ _TOOL_ANN = {
     "agents_reset":        (False, True,  True,  False),
     "agent_cleanup":       (False, True,  True,  False),
     "git_ignore_broken":   (False, True,  True,  False),
+    "remove_project_profile": (False, True, True, False),
 
     # ---- 涉及网络：会跟 GitHub 通信 ----
     "git_backup":          (False, False, False, True),
@@ -311,12 +476,22 @@ def do_agents(a):
 
 
 def do_skills(a):
-    s = hub.scan()
-    f = (a.get("filter") or "").lower()
-    rows = [{"name": c["name"], "描述": (c["description"] or "")[:100]}
-            for c in s["central"]["skills"]
-            if not f or f in c["name"].lower() or f in (c["description"] or "").lower()]
-    return {"总数": len(rows), "skill": rows}
+    """L1 发现：默认分页，一次最多 20 条，只给 name + 简短描述 + 分类。
+
+    保留原来的 filter 参数；新增 category / tag / offset。
+    要精确找技能请用 search_skills。
+    """
+    if a.get("filter"):
+        # filter 是子串匹配，交给 catalog 的索引统一处理，避免两套逻辑
+        return catalog.search_skills(a["filter"],
+                                     category=a.get("category") or "",
+                                     limit=int(a.get("limit") or 20),
+                                     offset=int(a.get("offset") or 0))
+    return catalog.skill_index(category=a.get("category") or "",
+                               tag=a.get("tag") or "",
+                               limit=int(a.get("limit") or 20),
+                               offset=int(a.get("offset") or 0),
+                               full_desc=bool(a.get("full_desc")))
 
 
 def do_agent_skills(a):
@@ -326,10 +501,16 @@ def do_agent_skills(a):
     if not ms:
         return {"error": f"没有找到 agent: {aid}",
                 "可用 agent": [x["id"] for x in s["agents"]]}
-    return {"agent": aid, "数量": len(ms),
-            "skill": [{"name": m["name"], "类型": m["kind"],
-                       "目标": m.get("target") or ""}
-                      for m in sorted(ms, key=lambda x: x["name"])]}
+    f = (a.get("filter") or "").strip().lower()
+    rows = sorted((m for m in ms if not f or f in m["name"].lower()),
+                  key=lambda x: x["name"])
+    total = len(rows)
+    off = _clamp(a.get("offset"), 0, 0, 10 ** 6)
+    lim = _clamp(a.get("limit"), 30, 1, 200)
+    page = rows[off:off + lim]
+    return {"agent": aid, "总数": total, "offset": off, "limit": lim, "数量": len(page),
+            "next_offset": off + len(page) if off + len(page) < total else None,
+            "skill": [{"name": m["name"], "类型": m["kind"]} for m in page]}
 
 
 def do_diagnose(a):
@@ -505,6 +686,159 @@ def do_git_ignore_broken(_):
     return {"ok": ok, "msg": msg}
 
 
+# ---------------- 渐进式加载 L1 / L2 / L3 ----------------
+
+def _clamp(v, default, lo, hi):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return default
+    return max(lo, min(hi, n))
+
+
+def do_search(a):
+    return catalog.search_skills(a["query"], category=a.get("category") or "",
+                                 limit=_clamp(a.get("limit"), 10, 1, 50),
+                                 offset=_clamp(a.get("offset"), 0, 0, 10 ** 6))
+
+
+def do_meta(a):
+    m = catalog.skill_meta(a["name"])
+    if m is None:
+        return {"ok": False, "error": f"中心库没有这个 skill: {a['name']}"}
+    res = catalog.list_resources(m["name"])
+    m["resources"] = {"dirs": res.get("dirs", []), "files": res.get("files", [])}
+    m["skill_md_bytes"] = res.get("skill_md", {}).get("bytes", m["skill_md_bytes"])
+    return {"ok": True, "skill": m}
+
+
+def do_instructions(a):
+    r = catalog.skill_instructions(a["name"],
+                                   max_chars=_clamp(a.get("max_chars"), 8000, 500, 60000),
+                                   offset=_clamp(a.get("offset"), 0, 0, 10 ** 7))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_res_list(a):
+    r = catalog.list_resources(a["name"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_res_read(a):
+    r = catalog.read_resource(a["name"], a["path"],
+                              max_chars=_clamp(a.get("max_chars"), 12000, 500, 80000),
+                              offset=_clamp(a.get("offset"), 0, 0, 10 ** 7))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_categories(_):
+    return catalog.categories_overview()
+
+
+# ---------------- 质量与治理 ----------------
+
+def do_validate(a):
+    name = (a.get("name") or "").strip()
+    if name:
+        r = catalog.validate_skill(name)
+        if not r.get("ok"):
+            r["ok"] = False
+        return r
+    return catalog.validate_all(limit=100)
+
+
+def do_dupes(a):
+    try:
+        th = float(a.get("threshold") or 0.82)
+    except (TypeError, ValueError):
+        th = 0.82
+    return catalog.detect_duplicates(max(0.5, min(1.0, th)))
+
+
+def do_deps(a):
+    r = catalog.check_dependencies(a["name"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_compat(a):
+    r = catalog.check_compatibility(a["name"], agent=a.get("agent") or "")
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_set_meta(a):
+    r = catalog.set_skill_meta(
+        a["name"],
+        categories=a.get("categories"),
+        tags=a.get("tags"),
+        depends_on=a.get("depends_on"),
+        upstream=a.get("upstream"),
+        notes=a.get("notes"),
+    )
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+# ---------------- 项目技能配置 ----------------
+
+def do_projects(_):
+    return catalog.list_projects()
+
+
+def do_project_get(a):
+    r = catalog.get_project(a["project"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_project_set(a):
+    r = catalog.set_project(a["project"], name=a.get("name") or "", path=a.get("path") or "",
+                            skills=a.get("skills"), disabled=a.get("disabled"),
+                            recommend=a.get("recommend"), notes=a.get("notes"))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_project_remove(a):
+    r = catalog.remove_project(a["project"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_project_export(a):
+    r = catalog.export_project(a["project"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_project_import(a):
+    r = catalog.import_project(a["profile"], overwrite=bool(a.get("overwrite")))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_recommend(a):
+    r = catalog.recommend_for_path(a["path"], limit=_clamp(a.get("limit"), 15, 1, 60))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
 HANDLERS = {
     "hub_overview": do_overview, "list_agents": do_agents, "list_skills": do_skills,
     "agent_skills": do_agent_skills, "diagnose": do_diagnose, "scan_path": do_scan,
@@ -512,6 +846,20 @@ HANDLERS = {
     "link_agent_skills": do_link, "adopt_agent_skills": do_adopt,
     "purge_broken_links": do_purge, "set_agents": do_set_agents,
     "git_backup": do_git_backup, "git_status": do_git_status,
+    # 渐进式加载
+    "search_skills": do_search, "get_skill_metadata": do_meta,
+    "get_skill_instructions": do_instructions,
+    "list_skill_resources": do_res_list, "read_skill_resource": do_res_read,
+    "list_categories": do_categories,
+    # 治理
+    "validate_skill": do_validate, "detect_duplicates": do_dupes,
+    "check_dependencies": do_deps, "check_compatibility": do_compat,
+    "set_skill_metadata": do_set_meta,
+    # 项目技能配置
+    "list_projects": do_projects, "get_project_profile": do_project_get,
+    "set_project_profile": do_project_set, "remove_project_profile": do_project_remove,
+    "export_project_profile": do_project_export, "import_project_profile": do_project_import,
+    "recommend_skills_for_project": do_recommend,
     # 单项精细操作
     "link_skill": do_link_skill, "unlink_skill": do_unlink_skill,
     "mount_skill": do_mount_skill, "adopt_skill": do_adopt_skill,
