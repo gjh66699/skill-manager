@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Skill Manager MCP Server（零依赖，直接实现 MCP stdio 协议）
+Skills Manager MCP Server（零依赖，直接实现 MCP stdio 协议）
 
-把 Skill Manager 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill / MCP / 插件。
-不需要 Skill Manager 的 HTTP 服务在跑 —— 直接复用 hub.py 的函数。
+把 Skills Manager 的能力暴露成 MCP 工具，让 agent 直接管理本机的 skill / MCP / 插件。
+不需要 Skills Manager 的 HTTP 服务在跑 —— 直接复用 hub.py 的函数。
 
 配置示例（加到 agent 的 mcp 配置里）：
 {
