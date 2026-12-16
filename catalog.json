@@ -1,0 +1,547 @@
+{
+  "projects": {
+    "saot": {
+      "name": "SAOT 单目足球视觉研究",
+      "notes": "科研项目：编排 + 软件工程 + 科学研究 + 计算机视觉 + 标定/重建 + 数学几何。",
+      "path": "E:/AgentWorkspace/SAOT",
+      "recommend": [
+        "gsap-core"
+      ],
+      "skills": [
+        "agent-context-protocol",
+        "dev-god",
+        "orca-cli",
+        "orca-team-local",
+        "orchestration",
+        "saot-research-preflight"
+      ]
+    },
+    "web-app": {
+      "name": "普通 Web 项目",
+      "notes": "编排 + 软件工程 + React/TS + 前端测试 + API 开发。",
+      "path": "E:/AgentWorkspace/WebApp",
+      "skills": [
+        "agent-context-protocol",
+        "dev-god",
+        "orca-cli",
+        "orca-team-local",
+        "orchestration"
+      ]
+    }
+  },
+  "skills": {
+    "agent-browser__skillhub": {
+      "categories": [
+        "testing",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "@clawhub_rez0/agent-browser",
+        "type": "skillhub"
+      }
+    },
+    "agent-context-protocol": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false,
+      "notes": "跨执行框架复用的多 Agent 上下文协议。",
+      "tags": [
+        "context",
+        "handoff",
+        "multi-agent",
+        "progressive-disclosure",
+        "worker",
+        "上下文管理",
+        "交接",
+        "任务派发",
+        "协调者",
+        "多智能体",
+        "渐进式加载"
+      ]
+    },
+    "agent-reach": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "agnes-image": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false
+    },
+    "agnes-video": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false
+    },
+    "ai-music-video-clip-maker": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "@user_87b8e34f/ai-music-video-clip-maker",
+        "type": "skillhub"
+      }
+    },
+    "apple-design": {
+      "categories": [
+        "frontend",
+        "architecture"
+      ],
+      "categories_auto": false
+    },
+    "astryx": {
+      "categories": [
+        "frontend",
+        "architecture"
+      ],
+      "categories_auto": false
+    },
+    "audio-downloader": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "autoglm-browser-agent": {
+      "categories": [
+        "testing",
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "browser-skill": {
+      "categories": [
+        "testing",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "marketplace",
+        "type": "marketplace"
+      }
+    },
+    "chrome-extensions": {
+      "categories": [
+        "software-engineering",
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "claude-design": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "computer-operator": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "tags": [
+        "桌面自动化",
+        "电脑代操作",
+        "RPA"
+      ],
+      "upstream": {
+        "ref": "marketplace",
+        "type": "marketplace"
+      }
+    },
+    "computer-use": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "https://github.com/injaneity/pi-computer-use",
+        "type": "unknown"
+      }
+    },
+    "computer-use-windows": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "tags": [
+        "skill",
+        "windows",
+        "computer-use",
+        "automation",
+        "mcp"
+      ],
+      "upstream": {
+        "ref": "@clawhub_wimi321/computer-use-windows",
+        "type": "skillhub"
+      }
+    },
+    "create-skill": {
+      "categories": [
+        "core-orchestration",
+        "ai-ml"
+      ],
+      "categories_auto": false
+    },
+    "delivery-no-pseudoblock": {
+      "categories": [
+        "software-engineering",
+        "testing"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "marketplace",
+        "type": "marketplace"
+      }
+    },
+    "dev-god": {
+      "categories": [
+        "software-engineering",
+        "debugging",
+        "architecture"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "@ake/dev-god",
+        "type": "skillhub"
+      }
+    },
+    "docx": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "douyin-open-cli": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "ego-browser": {
+      "categories": [
+        "testing",
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "find-skills": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "grill-me": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "https://github.com/mattpocock/skills",
+        "type": "marketplace"
+      }
+    },
+    "gsap-animation-assistant": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "https://github.com/greensock/gsap-skills",
+        "type": "marketplace"
+      }
+    },
+    "gsap-core": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-frameworks": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-performance": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-plugins": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-react": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-scrolltrigger": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-timeline": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "gsap-utils": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "hallmark": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "install-skill-dependency": {
+      "categories": [
+        "debugging",
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "magic-hand-windows": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "marketplace",
+        "type": "marketplace"
+      }
+    },
+    "manage-skills": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "meshy-3d-generation": {
+      "categories": [
+        "3d-rendering"
+      ],
+      "categories_auto": false
+    },
+    "meshy-3d-printing": {
+      "categories": [
+        "3d-rendering"
+      ],
+      "categories_auto": false
+    },
+    "meshy-dcc": {
+      "categories": [
+        "3d-rendering"
+      ],
+      "categories_auto": false
+    },
+    "modern-web-guidance": {
+      "categories": [
+        "frontend",
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "motion-lab": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "skillhub",
+        "type": "skillhub"
+      }
+    },
+    "nextjs-apple-landing": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "tags": [
+        "nextjs",
+        "frontend",
+        "animation",
+        "vercel",
+        "apple-style"
+      ]
+    },
+    "oil-ui": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "openmotion": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "orca-cli": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "orca-computer-use": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "orca-team-local": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "orchestration": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "pdf": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "plugin-creator": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "ppt-master": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "pptx": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "qoderwork-guidance": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "rive": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "saot-research-preflight": {
+      "categories": [
+        "scientific-research",
+        "computer-vision",
+        "mathematics",
+        "project-specific"
+      ],
+      "categories_auto": false,
+      "depends_on": [],
+      "notes": "SAOT 项目专用科研预检技能。scope=project-only，不要全局挂载。",
+      "tags": [
+        "camera-calibration",
+        "monocular-reconstruction",
+        "offside",
+        "soccernet",
+        "单目三维重建",
+        "可复现",
+        "实验溯源",
+        "摄像机标定",
+        "相机标定",
+        "足球越位"
+      ]
+    },
+    "senior-developer__skillhub": {
+      "categories": [
+        "software-engineering",
+        "architecture"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "skillhub",
+        "type": "skillhub"
+      }
+    },
+    "sensenova-image": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false
+    },
+    "toolhub": {
+      "categories": [
+        "core-orchestration",
+        "software-engineering"
+      ],
+      "categories_auto": false
+    },
+    "unslop": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false
+    },
+    "video-screen-chromakey": {
+      "categories": [
+        "3d-rendering",
+        "computer-vision"
+      ],
+      "categories_auto": false
+    },
+    "vm-error-recovery": {
+      "categories": [
+        "debugging"
+      ],
+      "categories_auto": false
+    },
+    "web-access": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "upstream": {
+        "ref": "https://github.com/eze-is/web-access",
+        "type": "marketplace"
+      }
+    },
+    "workbuddy-bridge": {
+      "categories": [
+        "core-orchestration"
+      ],
+      "categories_auto": false
+    },
+    "xlsx": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false
+    }
+  },
+  "version": 1
+}

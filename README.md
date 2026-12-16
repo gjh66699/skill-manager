@@ -75,7 +75,7 @@ Install once. Every agent sees it instantly.
 
 <img src="docs/mcp.png" width="100%" alt="MCP deployment matrix">
 
-**MCP server — 32 tools**
+**MCP server — 50 tools**
 
 Let your agent manage everything by itself. No dashboard needed, no HTTP service required — it imports `hub.py` directly.
 
@@ -117,7 +117,7 @@ python hub.py --port 8899 --central "D:\my-skills"
 
 Every tool declares MCP `annotations` (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`),
 so an agent can tell a query from an irreversible write before calling it:
-**9 read-only · 13 destructive · 4 networked · 6 additive**.
+**23 read-only · 14 destructive · 4 networked · 9 additive**.
 
 ```bash
 python -m unittest discover -s tests -v    # self-check the tool schema
@@ -132,8 +132,61 @@ python -m unittest discover -s tests -v    # self-check the tool schema
 | MCP | `mcp_sync` `mcp_remove` |
 | Agents | `set_agents` `agent_add` `agent_remove` `agents_reset` `agent_cleanup` |
 | Git | `git_init` `git_set_remote` `git_commit` `git_push` `git_pull` `git_backup` `git_ignore_broken` |
+| Progressive loading | `search_skills` `get_skill_metadata` `get_skill_instructions` `list_skill_resources` `read_skill_resource` `list_categories` |
+| Governance | `validate_skill` `detect_duplicates` `check_dependencies` `check_compatibility` `set_skill_metadata` |
+| Project profiles | `list_projects` `get_project_profile` `set_project_profile` `remove_project_profile` `export_project_profile` `import_project_profile` `recommend_skills_for_project` |
 
 Destructive tools say so in their description. Deleting a skill **moves it to a trash folder** — never `rm`.
+
+## Progressive skill loading
+
+Agents should not carry the whole library in context. Skills are served in three
+levels, each a separate call:
+
+| Level | Tool | Returns |
+|---|---|---|
+| L1 discover | `search_skills` / `list_skills` | name, short description, categories, version — paginated, no body |
+| L1 detail | `get_skill_metadata` | version, license, dependencies, upstream, resource list |
+| L2 instructions | `get_skill_instructions` | SKILL.md body, truncated with `next_offset` |
+| L3 resources | `list_skill_resources` → `read_skill_resource` | one reference or script at a time |
+
+Search understands Chinese queries against English descriptions, and indexes the
+first part of each body, so a skill whose frontmatter is English and whose body
+is Chinese is still findable. A full discover → load → read cycle costs about
+7 KB; the library's SKILL.md files total roughly 934 KB.
+
+Logical metadata — categories, tags, dependencies, upstream, versions — lives in
+`catalog.json` next to `hub.py`. It never moves or copies a skill directory.
+
+## Read-only adapter
+
+`mcp_readonly.py` exposes 18 read-only tools for coordinators and workers that
+must not modify the library. It refuses to start if any allowlisted tool is not
+annotated `readOnlyHint`, so a later annotation change fails closed instead of
+silently opening a write path.
+
+```json
+{
+  "mcpServers": {
+    "skill-manager-readonly": {
+      "command": "python",
+      "args": ["<skill-manager-dir>/mcp_readonly.py"]
+    }
+  }
+}
+```
+
+## Project skill profiles
+
+A project declares which skills it uses by name; nothing is copied.
+
+```bash
+python catalog.py seed        # populate categories from frontmatter
+```
+
+Profiles support per-project enable/disable, dependency resolution, export and
+import as portable JSON, and skill recommendation from a project directory's
+real signals (`package.json`, `requirements.txt`, file types).
 
 ## Supported agents
 
@@ -231,11 +284,18 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 - **本机扫描** — 按 exe 找出已安装的 AI 工具并提取图标，即使它还没配 MCP
 - **GitHub 备份** — 写操作自动 commit，后台推送
 
-**MCP Server（32 个工具）**
+**逻辑元数据（catalog.json）** — 不搬动、不复制技能目录
+
+- **13 个分类** — Core/Orchestration、Software Engineering、Architecture、Debugging、Testing、Security、Scientific Research、AI/ML、Computer Vision、Mathematics、Frontend、3D Rendering、Project-Specific；一个技能可有多个分类
+- **中文可搜** — 查询词经中英同义词展开匹配英文描述，并索引正文前段
+- **治理检查** — 规范校验、重复检测、依赖解析、兼容性检查
+- **项目技能配置** — 按项目声明技能集合，支持启用/禁用、依赖解析、导入导出、按目录信号推荐
+
+**MCP Server（50 个工具）**
 
 每个工具都声明了 MCP `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），
 agent 调用前就能分清哪些是查询、哪些会改磁盘且不可逆：
-**9 个只读 · 13 个破坏性 · 4 个联网 · 6 个新增**。
+**23 个只读 · 14 个破坏性 · 4 个联网 · 9 个只增不改**。
 
 ```bash
 python -m unittest discover -s tests -v    # 自检工具定义
@@ -290,12 +350,55 @@ python hub.py --port 8899 --central "D:\my-skills"
 }
 ```
 
-重启 agent 后就能用自然语言管理。
+重启 agent 后就能用自然语言管理。共 50 个工具，其中 23 个只读、14 个破坏性、
+4 个联网、9 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
+分清查询和不可逆写入。
+
+只要读权限的场景用只读适配器（18 个只读工具，任何写工具都不注册，
+白名单工具若未标注只读则拒绝启动）：
+
+```json
+{
+  "mcpServers": {
+    "skill-manager-readonly": {
+      "command": "python",
+      "args": ["<skill-manager目录>/mcp_readonly.py"]
+    }
+  }
+}
+```
 
 各家 agent 的配置**格式和字段名都不一样**，逐家的可复制片段见
 **[docs/MCP-SETUP.md](docs/MCP-SETUP.md)** —— 覆盖 25+ 个 agent，包括
 Zed 的 `context_servers`、OpenCode 的 `mcp` + 数组 command、Copilot 的 `type: local` + 必填 `tools`、
 Codex 的 TOML、Goose 的 YAML。
+
+### 渐进式技能加载
+
+Agent 不该把整个技能库塞进上下文。技能分三层按需返回，每层单独一次调用：
+
+| 层级 | 工具 | 返回 |
+|---|---|---|
+| L1 发现 | `search_skills` / `list_skills` | name、简短描述、分类、版本 —— 分页，不含正文 |
+| L1 详情 | `get_skill_metadata` | 版本、许可证、依赖、上游来源、资源清单 |
+| L2 指令 | `get_skill_instructions` | SKILL.md 正文，超长时带 `next_offset` 可续读 |
+| L3 资源 | `list_skill_resources` → `read_skill_resource` | 一次读一个参考文件或脚本 |
+
+搜索支持中文查询匹配英文描述，并索引正文前段，所以「frontmatter 英文、正文中文」
+的技能也能搜到。完整走一遍「发现 → 加载 → 读资源」约 7KB，而整库 SKILL.md 合计约 934KB。
+
+分类、标签、依赖、上游来源、版本这些逻辑元数据存在 `hub.py` 旁边的 `catalog.json`，
+**不搬动、不复制任何技能目录**。
+
+### 项目技能配置
+
+项目按名字声明要用的技能，不复制文件。支持项目级启用/禁用、依赖解析、
+导出导入为可移植 JSON，以及按项目目录真实信号（`package.json`、`requirements.txt`、
+文件类型）推荐技能。
+
+```bash
+python catalog.py seed        # 从 frontmatter 补全分类
+```
 
 ### 支持的 agent（不维护固定名单）
 

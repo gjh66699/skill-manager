@@ -103,5 +103,52 @@ class TestKnownDangerousTools(unittest.TestCase):
                                 f"{name} 应该标为只读")
 
 
+class TestProgressiveLoadingTools(unittest.TestCase):
+    """渐进式加载的三层工具必须存在且全是只读"""
+
+    L1 = ("list_skills", "search_skills", "get_skill_metadata", "list_categories")
+    L2 = ("get_skill_instructions",)
+    L3 = ("list_skill_resources", "read_skill_resource")
+    GOVERNANCE = ("validate_skill", "detect_duplicates",
+                  "check_dependencies", "check_compatibility")
+
+    def test_all_present_and_readonly(self):
+        by_name = {t["name"]: t for t in mcp_server.TOOLS}
+        for name in self.L1 + self.L2 + self.L3 + self.GOVERNANCE:
+            with self.subTest(tool=name):
+                self.assertIn(name, by_name, f"缺少工具 {name}")
+                self.assertTrue(by_name[name]["annotations"]["readOnlyHint"],
+                                f"{name} 是读取工具，必须标为只读")
+
+    def test_every_tool_has_handler(self):
+        """TOOLS 里声明的每个工具都必须有实现，否则调用时才报错"""
+        names = {t["name"] for t in mcp_server.TOOLS}
+        missing = names - set(mcp_server.HANDLERS)
+        self.assertEqual(missing, set(), f"这些工具没有实现: {sorted(missing)}")
+
+    def test_no_orphan_handlers(self):
+        """实现里不该留着没对外声明的工具"""
+        names = {t["name"] for t in mcp_server.TOOLS}
+        orphan = set(mcp_server.HANDLERS) - names
+        self.assertEqual(orphan, set(), f"这些实现没有声明: {sorted(orphan)}")
+
+    def test_read_tools_are_not_write_actions(self):
+        """读取工具绝不能落进自动备份的写操作集合"""
+        by_name = {t["name"]: t for t in mcp_server.TOOLS}
+        for name, t in by_name.items():
+            if t["annotations"]["readOnlyHint"]:
+                with self.subTest(tool=name):
+                    self.assertNotIn(name, mcp_server.hub.WRITE_ACTIONS)
+
+    def test_metadata_write_tools_are_not_destructive(self):
+        """只改 catalog.json 的工具不算破坏性，但也不是只读"""
+        by_name = {t["name"]: t for t in mcp_server.TOOLS}
+        for name in ("set_skill_metadata", "set_project_profile"):
+            with self.subTest(tool=name):
+                ann = by_name[name]["annotations"]
+                self.assertFalse(ann["readOnlyHint"])
+                self.assertFalse(ann["destructiveHint"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
