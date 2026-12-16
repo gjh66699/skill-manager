@@ -347,8 +347,36 @@ _PROJECT_SIGNALS = {
 
 # ---------------------------------------------------------------- 存储
 
+CATALOG_BACKUP_DIR = hub.HUB_DIR / "backup" / "catalog"
+CATALOG_HISTORY_FILE = CATALOG_BACKUP_DIR / "history.json"
+CATALOG_BACKUP_KEEP = 60
+
+
+class CatalogConflict(RuntimeError):
+    """catalog.json 被其他进程改过（revision 不匹配），本次写入已中止。"""
+
+
+def _now() -> str:
+    import datetime
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def _read_disk_revision() -> int:
+    if not CATALOG_FILE.is_file():
+        return 0
+    try:
+        d = json.loads(CATALOG_FILE.read_text(encoding="utf-8-sig"))
+        return int(d.get("revision", 0)) if isinstance(d, dict) else 0
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return 0
+
+
 def _empty() -> dict:
-    return {"version": CATALOG_VERSION, "skills": {}, "projects": {}}
+    return {"version": CATALOG_VERSION, "revision": 0, "skills": {}, "projects": {}}
 
 
 def load() -> dict:
@@ -361,18 +389,150 @@ def load() -> dict:
     if not isinstance(data, dict):
         return _empty()
     data.setdefault("version", CATALOG_VERSION)
+    data.setdefault("revision", 0)
     data.setdefault("skills", {})
     data.setdefault("projects", {})
     return data
 
 
-def save(data: dict) -> None:
-    """原子写入：先写临时文件再替换，中断不会留下半个 JSON。"""
-    CATALOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CATALOG_FILE.with_suffix(".json.tmp")
-    payload = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
-    tmp.write_text(payload, encoding="utf-8")
-    os.replace(tmp, CATALOG_FILE)
+def _history() -> list:
+    if not CATALOG_HISTORY_FILE.is_file():
+        return []
+    try:
+        d = json.loads(CATALOG_HISTORY_FILE.read_text(encoding="utf-8-sig"))
+        return d if isinstance(d, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _write_history(items: list) -> None:
+    CATALOG_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CATALOG_HISTORY_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(items[-CATALOG_BACKUP_KEEP:], ensure_ascii=False, indent=2),
+                   encoding="utf-8")
+    os.replace(tmp, CATALOG_HISTORY_FILE)
+
+
+def _snapshot(reason: str, rev: int) -> str | None:
+    """把当前 catalog.json 存一份带 sha256 的快照到独立备份目录。返回快照 id。"""
+    if not CATALOG_FILE.is_file():
+        return None
+    try:
+        raw = CATALOG_FILE.read_bytes()
+    except OSError:
+        return None
+    CATALOG_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    ts = _now().replace(" ", "_").replace(":", "")
+    bid = f"r{rev:04d}-{ts}"
+    n = 1
+    while (CATALOG_BACKUP_DIR / f"{bid}.json").exists():
+        n += 1
+        bid = f"r{rev:04d}-{ts}-{n}"
+    (CATALOG_BACKUP_DIR / f"{bid}.json").write_bytes(raw)
+    items = _history()
+    items.append({
+        "id": bid, "time": _now(), "revision": rev, "reason": reason,
+        "sha256": _sha256_bytes(raw), "bytes": len(raw), "file": f"{bid}.json",
+    })
+    _write_history(items)
+    # 清理超出保留数的旧快照
+    for old in items[:-CATALOG_BACKUP_KEEP]:
+        try:
+            p = CATALOG_BACKUP_DIR / old.get("file", "")
+            if p.is_file():
+                p.unlink()
+        except OSError:
+            pass
+    return bid
+
+
+def save(data: dict, expected_revision: int | None = None) -> None:
+    """原子写入 + 并发冲突检测 + 写前独立备份。
+
+    - 用跨进程文件锁串行化读-改-写；
+    - 期望 revision（默认取 data["revision"]）与磁盘不一致时抛 CatalogConflict，不覆盖别人的修改；
+    - 覆盖前把旧版本快照到 backup/catalog/ 并记录 sha256。
+    """
+    with hub.file_lock("catalog"):
+        disk_rev = _read_disk_revision() if CATALOG_FILE.is_file() else 0
+        expected = data.get("revision", 0) if expected_revision is None else expected_revision
+        if expected != disk_rev:
+            raise CatalogConflict(
+                f"catalog.json 已被其他进程修改（期望 revision={expected}，磁盘为 {disk_rev}），"
+                "请重新加载后再试")
+        if CATALOG_FILE.is_file():
+            _snapshot("save", disk_rev)
+        data["version"] = CATALOG_VERSION
+        data["revision"] = disk_rev + 1
+        data["updated"] = _now()
+        CATALOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CATALOG_FILE.with_suffix(".json.tmp")
+        payload = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, CATALOG_FILE)
+
+
+# ---------------------------------------------------------------- 备份与回滚
+
+def list_catalog_backups(limit: int = 20) -> dict:
+    items = _history()
+    out = []
+    for it in reversed(items[-max(1, int(limit)):]):
+        p = CATALOG_BACKUP_DIR / it.get("file", "")
+        out.append({**it, "exists": p.is_file()})
+    return {"revision": _read_disk_revision(), "count": len(items),
+            "backups": out, "dir": str(CATALOG_BACKUP_DIR)}
+
+
+def verify_catalog_backup(bid: str) -> dict:
+    """重算快照文件的 sha256，与记录值比对。"""
+    it = next((x for x in _history() if x.get("id") == bid), None)
+    if it is None:
+        return {"ok": False, "error": f"没有这个备份: {bid}"}
+    p = CATALOG_BACKUP_DIR / it.get("file", "")
+    if not p.is_file():
+        return {"ok": False, "error": f"备份文件不存在: {p}", "id": bid}
+    actual = _sha256_bytes(p.read_bytes())
+    ok = actual == it.get("sha256")
+    return {"ok": ok, "id": bid, "expected": it.get("sha256"), "actual": actual,
+            "revision": it.get("revision"), "time": it.get("time")}
+
+
+def rollback_catalog(bid: str, verify: bool = True) -> dict:
+    """把 catalog.json 回滚到某个快照。先校验 sha256，再恢复；恢复前再快照当前版本。"""
+    with hub.file_lock("catalog"):
+        it = next((x for x in _history() if x.get("id") == bid), None)
+        if it is None:
+            return {"ok": False, "error": f"没有这个备份: {bid}"}
+        p = CATALOG_BACKUP_DIR / it.get("file", "")
+        if not p.is_file():
+            return {"ok": False, "error": f"备份文件不存在: {p}"}
+        raw = p.read_bytes()
+        if verify:
+            actual = _sha256_bytes(raw)
+            if actual != it.get("sha256"):
+                return {"ok": False, "error": "备份文件校验失败（sha256 不一致），拒绝回滚",
+                        "expected": it.get("sha256"), "actual": actual}
+        try:
+            restored = json.loads(raw.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            return {"ok": False, "error": f"备份内容不是合法 JSON: {e}"}
+        if not isinstance(restored, dict):
+            return {"ok": False, "error": "备份内容不是 JSON 对象"}
+        disk_rev = _read_disk_revision() if CATALOG_FILE.is_file() else 0
+        if CATALOG_FILE.is_file():
+            _snapshot("pre-rollback", disk_rev)
+        restored["version"] = CATALOG_VERSION
+        restored["revision"] = disk_rev + 1
+        restored["updated"] = _now()
+        payload = json.dumps(restored, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+        tmp = CATALOG_FILE.with_suffix(".json.tmp")
+        tmp.write_bytes(payload)
+        os.replace(tmp, CATALOG_FILE)
+        return {"ok": True, "rolled_back_to": bid, "new_revision": disk_rev + 1,
+                "sha256": _sha256_bytes(payload),
+                "skills": len(restored.get("skills") or {}),
+                "projects": len(restored.get("projects") or {})}
 
 
 def _entry(name: str, data: dict | None = None) -> dict:
@@ -550,27 +710,51 @@ def _read_text(p: Path) -> str:
     return raw.decode("utf-8", "replace")
 
 
+# ---------------------------------------------------------------- 目录索引缓存
+# 每次搜索都要对 65 个技能做 skill_dir()（含 realpath）和 find_skill_md()（iterdir），
+# profile 显示目录索引占了大头。按中心库目录 mtime 缓存，目录变动即失效。
+_dir_index_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _dir_index() -> dict:
+    """{目录名: SKILL.md 路径}，按中心库 mtime 缓存。"""
+    root = hub.central_skills_dir()
+    try:
+        st = root.stat()
+        key = str(root)
+    except OSError:
+        return {}
+    hit = _dir_index_cache.get(key)
+    if hit and hit[0] == st.st_mtime:
+        return hit[1]
+    idx: dict[str, Path] = {}
+    try:
+        for e in root.iterdir():
+            if not e.is_dir() or e.name.startswith("."):
+                continue
+            md = hub.find_skill_md(e)
+            if md is not None:
+                idx[e.name] = md
+    except OSError:
+        return {}
+    _dir_index_cache[key] = (st.st_mtime, idx)
+    return idx
+
+
 def skill_dir(name: str) -> Path | None:
     """按目录名定位 skill；大小写不敏感匹配 SKILL.md 所在目录。"""
-    root = hub.central_skills_dir()
-    if not root.is_dir():
-        return None
-    cand = root / name
-    if cand.is_dir() and hub.find_skill_md(cand) is not None:
-        return cand
+    idx = _dir_index()
+    if name in idx:
+        return idx[name].parent
     low = name.lower()
-    for e in root.iterdir():
-        if e.is_dir() and e.name.lower() == low and hub.find_skill_md(e) is not None:
-            return e
+    for nm, md in idx.items():
+        if nm.lower() == low:
+            return md.parent
     return None
 
 
 def all_skill_names() -> list[str]:
-    root = hub.central_skills_dir()
-    if not root.is_dir():
-        return []
-    return sorted(e.name for e in root.iterdir()
-                  if e.is_dir() and not e.name.startswith(".") and hub.find_skill_md(e) is not None)
+    return sorted(_dir_index().keys())
 
 
 # ---------------------------------------------------------------- 元数据合并
@@ -588,6 +772,27 @@ def _skillhub_meta(d: Path) -> dict:
     return {}
 
 
+# frontmatter 解析缓存：(路径, mtime, size) -> (fm, body)
+_fm_cache: dict[str, tuple[float, int, dict, str]] = {}
+
+
+def _frontmatter_cached(md: Path) -> tuple[dict, str]:
+    try:
+        st = md.stat()
+    except OSError:
+        return {}, ""
+    key = str(md)
+    hit = _fm_cache.get(key)
+    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+        return hit[2], hit[3]
+    try:
+        fm, body = parse_frontmatter(_read_text(md))
+    except OSError:
+        fm, body = {}, ""
+    _fm_cache[key] = (st.st_mtime, st.st_size, fm, body)
+    return fm, body
+
+
 def skill_meta(name: str, data: dict | None = None) -> dict | None:
     """合并三处来源：SKILL.md frontmatter + 目录内 meta 文件 + catalog 覆盖项。"""
     d = skill_dir(name)
@@ -600,10 +805,7 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
     fm: dict = {}
     body = ""
     if md is not None:
-        try:
-            fm, body = parse_frontmatter(_read_text(md))
-        except OSError:
-            fm, body = {}, ""
+        fm, body = _frontmatter_cached(md)
     nested = fm.get("metadata") if isinstance(fm.get("metadata"), dict) else {}
     side = _skillhub_meta(d)
 
@@ -655,6 +857,24 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
         "has_frontmatter": bool(fm),
         "body_chars": len(body),
         "skill_md_bytes": md.stat().st_size if md is not None else 0,
+        # 各字段的来源，批量补全和审计时用。查不到就写 unknown，不猜。
+        "sources": {
+            "version": ("frontmatter" if fm.get("version") else
+                        "metadata" if nested.get("version") else
+                        "sidecar" if side.get("version") else "unknown"),
+            "license": ("frontmatter" if fm.get("license") else
+                        "metadata" if nested.get("license") else
+                        "sidecar" if side.get("license") else "unknown"),
+            "upstream": ("catalog" if cat.get("upstream") else
+                         "frontmatter" if (fm.get("github") or fm.get("homepage")) else
+                         "sidecar" if side.get("canonicalName") else
+                         "channel" if (side.get("source") or side.get("namespace")) else "unknown"),
+            "tags": ("frontmatter" if fm.get("tags") else
+                     "metadata" if nested.get("tags") else
+                     "sidecar" if side.get("tags") else
+                     "catalog" if cat.get("tags") else "unknown"),
+            "depends_on": "catalog" if cat.get("depends_on") else "unknown",
+        },
     }
 
 
@@ -1081,6 +1301,164 @@ def detect_duplicates(threshold: float = 0.82) -> dict:
             "total": len(exact) + len(similar) + len(alias)}
 
 
+# ---------------------------------------------------------------- 冲突检测
+
+# 只识别「有明确依据」的冲突，不做自然语言语义推断。
+# 每条规则都要求可复核的证据（声明字段、分类、正文原句）。
+#
+# 编排判定用两级，避免误报：
+#   - 强信号：技能自己说「我负责调度/派发 worker」，或 name/title 直接是编排器；
+#   - 光是描述里出现 "service worker""subagent" 这类词不算（chrome-extensions 就是这样被误报的）。
+_DISPATCH_STRONG_RE = re.compile(
+    r"(orchestrat\w*\s+(?:skill|agent|worker)s?"
+    r"|(?:dispatch|spawn|manage|coordinate|run)\w*\s+(?:orca\s+)?(?:worker|sub-?agent)s?"
+    r"|worker\s+(?:dispatch|agents?)"
+    r"|编排\s*(?:技能|agent|工作者)?"
+    r"|(?:调度|派发)\s*(?:worker|工作者|子\s*agent))",
+    re.I,
+)
+_DISPATCH_WEAK_RE = re.compile(
+    r"\b(dispatch\w*|orchestrat\w*|sub-?agents?|workers?)\b|(编排|调度|派发)",
+    re.I,
+)
+# 协议/规范类技能是给编排器用的约定，本身不调度 worker
+_PROTOCOL_HINT_RE = re.compile(r"\b(protocol|convention|specification|guideline|规范|协议)\b", re.I)
+# 正文里明确禁止某类行为的句子
+_EXCLUDE_RE = re.compile(
+    r"(do not (?:enable|use|install|load)[^.\n]{0,80}"
+    r"|never (?:enable|use|install)[^.\n]{0,80}"
+    r"|不要(?:启用|使用|安装|加载)[^。\n]{0,60}"
+    r"|不(?:得|要)同时[^。\n]{0,60})",
+    re.I,
+)
+_ORCHESTRATION_CATS = {"core-orchestration"}
+
+
+def _dispatch_claims(m: dict) -> list[str]:
+    """这个技能是否声称自己负责调度/编排。返回命中的原词（空表示不是）。"""
+    name_title = f"{m['name']} {m.get('title') or ''}"
+    desc = m["description"]
+    strong = [x.group(0).lower() for x in _DISPATCH_STRONG_RE.finditer(name_title + " " + desc)]
+    if strong:
+        return sorted(set(strong))
+    # 只有弱信号时，要求：分类是编排类，且描述里没有「这是协议/规范」的限定
+    if "core-orchestration" in m["categories"] and not _PROTOCOL_HINT_RE.search(desc):
+        weak = [x.group(0).lower() for x in _DISPATCH_WEAK_RE.finditer(desc)]
+        if weak:
+            return sorted(set(weak))
+    return []
+
+
+def _exclusion_lines(d: Path) -> list[str]:
+    """正文里明确的「不要用/不要启用」原句。"""
+    md = hub.find_skill_md(d)
+    if md is None:
+        return []
+    _, body = _frontmatter_cached(md)
+    out = []
+    for line in body.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if _EXCLUDE_RE.search(s):
+            out.append(s[:160])
+    return out[:6]
+
+
+def detect_conflicts() -> dict:
+    """轻量冲突检测：只报有明确依据的三类冲突。
+
+    1. 重复编排机制 —— 多个技能同时声称自己负责调度/派发 Worker；
+    2. 互斥声明 —— 技能正文明确写了「不要启用/使用 X」而 X 也在中心库；
+    3. project-only 越界 —— 声明只用于某项目，却全局挂载到了多个 agent。
+
+    不做的事：不对任意两个技能的指令做语义矛盾判断。这类判断没有可靠依据，
+    误报会让人忽略真正的问题。
+    """
+    names = all_skill_names()
+    metas = {nm: skill_meta(nm) for nm in names}
+    metas = {k: v for k, v in metas.items() if v}
+
+    # 1) 重复编排机制
+    orchestrators = []
+    for nm, m in metas.items():
+        claims = _dispatch_claims(m)
+        if claims:
+            orchestrators.append({
+                "name": nm,
+                "categories": m["categories"],
+                "claims": claims,
+                "scope": m.get("scope"),
+                # 协议类技能是「怎么交接」的约定，不是「谁来调度」的竞争者
+                "is_protocol": bool(_PROTOCOL_HINT_RE.search(m["description"])),
+            })
+    orchestrators.sort(key=lambda x: (x["scope"] != "project-only", x["name"]))
+    dup_orchestration = None
+    if len(orchestrators) > 1:
+        # project-only 的编排技能只在自己的项目里生效；协议类技能不自己调度 worker。
+        # 两者都不算与全局编排机制重复。
+        global_orch = [o for o in orchestrators
+                       if o.get("scope") != "project-only" and not o["is_protocol"]]
+        if len(global_orch) > 1:
+            dup_orchestration = {
+                "skills": [o["name"] for o in global_orch],
+                "evidence": {o["name"]: o["claims"] for o in global_orch},
+                "reason": "多个技能都声称自己负责调度/派发 Worker；同时加载会争夺控制权。"
+                          "应只保留一个主编排（当前约定是 Orca 官方 orchestration）。",
+            }
+
+    # 2) 互斥声明：正文点名了中心库里的另一个技能
+    known = set(names)
+    exclusions = []
+    for nm, m in metas.items():
+        for line in _exclusion_lines(Path(m["path"])):
+            for other in known:
+                if other == nm:
+                    continue
+                if re.search(rf"(?<![\w-]){re.escape(other)}(?![\w-])", line):
+                    exclusions.append({
+                        "skill": nm, "excludes": other, "evidence": line,
+                        "reason": f"{nm} 的正文明确写了不要启用/使用 {other}",
+                    })
+
+    # 3) project-only 越界
+    try:
+        agents = hub.discover_agents()
+    except Exception:
+        agents = []
+    scope_violations = []
+    for nm, m in metas.items():
+        if m.get("scope") != "project-only":
+            continue
+        mounted = []
+        for a in agents:
+            sd = a.get("skills_dir")
+            if not sd:
+                continue
+            p = Path(sd)
+            if not p.is_dir():
+                continue
+            if hub._is_whole_linked(p) or (p / nm).exists():
+                mounted.append(a["id"])
+        if len(mounted) > 1:
+            scope_violations.append({
+                "skill": nm, "mounted_on": sorted(mounted),
+                "reason": f"{nm} 声明 scope=project-only，却出现在 {len(mounted)} 个 agent 的技能目录里。"
+                          "整目录链接的 agent 无法按技能排除它。",
+            })
+
+    total = (1 if dup_orchestration else 0) + len(exclusions) + len(scope_violations)
+    return {
+        "duplicate_orchestration": dup_orchestration,
+        "mutual_exclusions": exclusions,
+        "scope_violations": scope_violations,
+        "total": total,
+        "limitations": "只识别有明确依据的冲突（声明字段、分类、正文原句）。"
+                       "不对任意两个技能的指令做语义矛盾判断 —— 那类判断没有可靠依据，"
+                       "误报会淹没真正的问题。",
+    }
+
+
 # ---------------------------------------------------------------- 依赖
 
 def check_dependencies(name: str, resolve: bool = True) -> dict:
@@ -1268,36 +1646,113 @@ def resolve_project(pid: str) -> dict:
             "recommend": _as_list(p.get("recommend"))}
 
 
+def verify_project_effect(pid: str, agent: str = "") -> dict:
+    """区分「逻辑技能集合」和「实际生效的项目级加载」。
+
+    Project Skill Profile 目前只是 catalog 里的一个逻辑集合：它决定
+    「这个项目该用哪些技能」，供协调者写简报时参考。
+    它**不会**改变任何 agent 的 skills 目录 —— agent 仍然看得到中心库全部技能。
+
+    这个函数把两件事分开报告，避免把逻辑配置误当成已生效的加载限制。
+    """
+    r = resolve_project(pid)
+    if not r.get("ok"):
+        return r
+    enabled = set(r["enabled"])
+    try:
+        agents = hub.discover_agents()
+    except Exception as e:
+        return {"ok": False, "error": f"agent 发现失败: {type(e).__name__}: {e}"}
+
+    targets = [a for a in agents if not agent or a["id"] == agent]
+    rows = []
+    for a in targets:
+        sd = a.get("skills_dir")
+        if not sd:
+            continue
+        p = Path(sd)
+        if not p.is_dir():
+            continue
+        try:
+            visible = {e.name for e in p.iterdir()
+                       if not e.name.startswith(".") and e.is_dir()}
+        except OSError:
+            continue
+        whole = False
+        try:
+            whole = hub._is_whole_linked(p)
+        except Exception:
+            pass
+        outside = sorted(visible - enabled)
+        rows.append({
+            "agent": a["id"],
+            "skills_dir": str(p),
+            "whole_dir_linked": whole,
+            "visible_count": len(visible),
+            "profile_enabled": len(enabled),
+            "outside_profile": len(outside),
+            "outside_sample": outside[:12],
+            "enforced": len(outside) == 0,
+            "note": ("整目录链接：无法按技能排除，profile 不生效"
+                     if whole else
+                     "逐个 junction：仍需手工摘掉 profile 之外的技能才等于生效"),
+        })
+
+    enforced = [x for x in rows if x["enforced"]]
+    return {
+        "ok": True,
+        "project": r["id"],
+        "profile_enabled": sorted(enabled),
+        "mechanism": "logical-only",
+        "explanation": "Project Skill Profile 是逻辑集合，不改动任何 agent 的 skills 目录。"
+                       "它影响的是「协调者写简报时该要求加载哪些技能」，"
+                       "不是「agent 实际能看到的技能范围」。",
+        "agents": rows,
+        "enforced_on": [x["agent"] for x in enforced],
+        "not_enforced_on": [x["agent"] for x in rows if not x["enforced"]],
+        "how_to_enforce": "要真正限制 agent 的可见范围，需要用 set_agent_skills 摘掉 profile 之外的挂载；"
+                          "整目录链接的 agent（whole_dir_linked=true）做不到按技能排除。",
+    }
+
+
 def set_project(pid: str, name: str = "", path: str = "", skills: list | None = None,
                 disabled: list | None = None, recommend: list | None = None,
                 notes: str | None = None) -> dict:
-    """写入项目配置。传 None 的字段保持原值。"""
-    data = load()
-    key = _proj_key(pid)
-    p = data["projects"].setdefault(key, {})
-    if name:
-        p["name"] = name
-    if path:
-        p["path"] = path
-    if skills is not None:
-        p["skills"] = sorted({str(x).strip() for x in skills if str(x).strip()})
-    if disabled is not None:
-        p["disabled"] = sorted({str(x).strip() for x in disabled if str(x).strip()})
-    if recommend is not None:
-        p["recommend"] = sorted({str(x).strip() for x in recommend if str(x).strip()})
-    if notes is not None:
-        p["notes"] = notes
-    save(data)
+    """写入项目配置。传 None 的字段保持原值。读-改-写在 catalog 锁内完成。"""
+    with hub.file_lock("catalog"):
+        data = load()
+        key = _proj_key(pid)
+        p = data["projects"].setdefault(key, {})
+        if name:
+            p["name"] = name
+        if path:
+            p["path"] = path
+        if skills is not None:
+            p["skills"] = sorted({str(x).strip() for x in skills if str(x).strip()})
+        if disabled is not None:
+            p["disabled"] = sorted({str(x).strip() for x in disabled if str(x).strip()})
+        if recommend is not None:
+            p["recommend"] = sorted({str(x).strip() for x in recommend if str(x).strip()})
+        if notes is not None:
+            p["notes"] = notes
+        try:
+            save(data)
+        except CatalogConflict as e:
+            return {"ok": False, "error": str(e)}
     return get_project(key)
 
 
 def remove_project(pid: str) -> dict:
-    data = load()
-    key = _proj_key(pid)
-    if key not in data["projects"]:
-        return {"ok": False, "error": f"没有这个项目配置: {pid}"}
-    data["projects"].pop(key)
-    save(data)
+    with hub.file_lock("catalog"):
+        data = load()
+        key = _proj_key(pid)
+        if key not in data["projects"]:
+            return {"ok": False, "error": f"没有这个项目配置: {pid}"}
+        data["projects"].pop(key)
+        try:
+            save(data)
+        except CatalogConflict as e:
+            return {"ok": False, "error": str(e)}
     return {"ok": True, "removed": key}
 
 
@@ -1317,16 +1772,19 @@ def import_project(payload: dict, overwrite: bool = False) -> dict:
     prof = payload.get("profile") if "profile" in payload else payload
     if not isinstance(prof, dict) or not prof.get("id"):
         return {"ok": False, "error": "缺少 profile.id"}
-    data = load()
-    key = _proj_key(str(prof["id"]))
-    if key in data["projects"] and not overwrite:
-        return {"ok": False, "error": f"项目配置已存在: {key}（overwrite=true 才覆盖）"}
-    known = set(all_skill_names())
-    skills = _as_list(prof.get("skills"))
-    return set_project(key, name=str(prof.get("name") or key), path=str(prof.get("path") or ""),
-                       skills=skills, disabled=_as_list(prof.get("disabled")),
-                       notes=prof.get("notes") or "") | {
-        "imported": key, "missing": [s for s in skills if s not in known]}
+    with hub.file_lock("catalog"):
+        data = load()
+        key = _proj_key(str(prof["id"]))
+        if key in data["projects"] and not overwrite:
+            return {"ok": False, "error": f"项目配置已存在: {key}（overwrite=true 才覆盖）"}
+        known = set(all_skill_names())
+        skills = _as_list(prof.get("skills"))
+        r = set_project(key, name=str(prof.get("name") or key), path=str(prof.get("path") or ""),
+                        skills=skills, disabled=_as_list(prof.get("disabled")),
+                        notes=prof.get("notes") or "")
+        if not r.get("ok"):
+            return r
+        return r | {"imported": key, "missing": [s for s in skills if s not in known]}
 
 
 def recommend_for_path(path: str, limit: int = 15) -> dict:
@@ -1403,6 +1861,221 @@ def recommend_for_path(path: str, limit: int = 15) -> dict:
                                                   for s, m in ranked[:limit]]}
 
 
+# ---------------------------------------------------------------- 元数据补全
+
+# 中心库的 skills-manager.db 属于另一个桌面程序。这里只**读**它做交叉核对，
+# 绝不写入 —— 两套程序各写一份会互相覆盖。
+_INSTALL_DB = hub.central_skills_dir().parent / "skills-manager.db"
+
+
+def _install_records() -> dict:
+    """从安装记录库只读提取 {技能名: {source_type, source_ref, revision, hash}}。
+
+    该库由桌面 Skills Manager 维护，本模块不写。库不存在或读失败时返回空。
+    """
+    if not _INSTALL_DB.is_file():
+        return {}
+    import sqlite3
+    out = {}
+    try:
+        con = sqlite3.connect(f"file:{_INSTALL_DB}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        try:
+            rows = con.execute(
+                "select name, source_type, source_ref, source_ref_resolved, source_subpath,"
+                " source_branch, source_revision, remote_revision, content_hash, central_path"
+                " from skills").fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return {}
+    for r in rows:
+        nm = (r["name"] or "").strip()
+        if not nm:
+            continue
+        out[nm] = {
+            "source_type": r["source_type"],
+            "source_ref": r["source_ref"],
+            "source_ref_resolved": r["source_ref_resolved"],
+            "source_subpath": r["source_subpath"],
+            "source_branch": r["source_branch"],
+            "source_revision": r["source_revision"],
+            "remote_revision": r["remote_revision"],
+            "content_hash": r["content_hash"],
+        }
+    return out
+
+
+def _dir_content_hash(d: Path) -> str | None:
+    """技能目录内容哈希：SKILL.md + 资源文件名与大小。用于和安装记录比对。"""
+    md = hub.find_skill_md(d)
+    if md is None:
+        return None
+    h = hashlib.sha256()
+    try:
+        h.update(md.read_bytes())
+    except OSError:
+        return None
+    try:
+        for f in sorted(d.rglob("*")):
+            if not f.is_file() or "__pycache__" in f.parts or "node_modules" in f.parts:
+                continue
+            rel = f.relative_to(d).as_posix()
+            h.update(rel.encode("utf-8"))
+            try:
+                h.update(str(f.stat().st_size).encode("ascii"))
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return h.hexdigest()
+
+
+def backfill_metadata(dry_run: bool = True) -> dict:
+    """批量补全元数据，只写**能验证**的字段。
+
+    来源优先级（都必须是可复核的记录，不推测）：
+      1. SKILL.md frontmatter（version / license / github / homepage / tags）
+      2. 技能目录内的 _skillhub_meta.json / _meta.json（安装记录）
+      3. 安装记录库 skills-manager.db（只读交叉核对）
+
+    查不到就保持 unknown，绝不编造版本、来源或依赖。
+    已有的人工值不会被覆盖。
+    """
+    data = load()
+    records = _install_records()
+    filled: dict[str, dict] = {}
+    skipped_unknown: dict[str, list[str]] = {}
+    conflicts: list[dict] = []
+
+    for nm in sorted(all_skill_names()):
+        m = skill_meta(nm, data)
+        if m is None:
+            continue
+        e = data["skills"].setdefault(nm, {})
+        changes: dict = {}
+
+        # version：frontmatter / sidecar 已在 skill_meta 里合并，这里只落盘留痕
+        if m["version"] and not e.get("version"):
+            changes["version"] = m["version"]
+            changes["version_source"] = m["sources"]["version"]
+
+        # license
+        if m["license"] and not e.get("license"):
+            changes["license"] = m["license"]
+            changes["license_source"] = m["sources"]["license"]
+
+        # upstream：只有能定位到具体来源的 ref 才写
+        up = m.get("upstream") or {}
+        if up.get("ref") and not e.get("upstream"):
+            changes["upstream"] = {"type": up.get("type") or "unknown", "ref": up["ref"]}
+            changes["upstream_source"] = m["sources"]["upstream"]
+
+        # 安装记录交叉核对
+        rec = records.get(nm)
+        if rec:
+            if rec.get("source_ref") and not (e.get("upstream") or {}).get("ref"):
+                changes.setdefault("upstream", {
+                    "type": rec.get("source_type") or "unknown",
+                    "ref": rec.get("source_ref_resolved") or rec.get("source_ref"),
+                })
+                changes["upstream_source"] = "install-db"
+            if rec.get("source_revision") and not e.get("source_revision"):
+                changes["source_revision"] = rec["source_revision"]
+            # 版本冲突：frontmatter 与安装记录不一致，如实记录，不擅自选一个
+            if rec.get("source_revision") and m["version"]:
+                pass  # source_revision 是 commit，不是版本号，不做比对
+
+        # content hash：让「版本是否一致」变成可验证的事
+        d = skill_dir(nm)
+        if d is not None and not e.get("content_hash"):
+            ch = _dir_content_hash(d)
+            if ch:
+                changes["content_hash"] = ch
+
+        if changes:
+            filled[nm] = changes
+        unknown = [k for k, v in m["sources"].items() if v == "unknown"]
+        if unknown:
+            skipped_unknown[nm] = unknown
+
+    # 安装记录里的 content_hash 只作为参考值记录，**不做一致性判定**：
+    # 实测该库的哈希算法无法用「SKILL.md 原始字节 / 去空白 / 统一换行 / 整目录」
+    # 任何一种口径复现，口径不同的情况下比对只会产生误报。
+    # 我们的 content_hash 用自己的口径，只用于前后对比「这个目录变没变」。
+    for nm, rec in records.items():
+        if not rec.get("content_hash"):
+            continue
+        d = skill_dir(nm)
+        if d is None:
+            continue
+        conflicts.append({
+            "skill": nm,
+            "install_record_hash": str(rec["content_hash"])[:16],
+            "our_dir_hash": (_dir_content_hash(d) or "")[:16],
+            "note": "两者哈希口径不同，仅供人工参考，不表示内容不一致",
+        })
+
+    if not dry_run and filled:
+        with hub.file_lock("catalog"):
+            fresh = load()
+            for nm, changes in filled.items():
+                e = fresh["skills"].setdefault(nm, {})
+                for k, v in changes.items():
+                    e.setdefault(k, v)
+            try:
+                save(fresh)
+            except CatalogConflict as e:
+                return {"ok": False, "error": str(e)}
+
+    return {
+        "ok": True,
+        "dry_run": dry_run,
+        "filled": filled,
+        "filled_count": len(filled),
+        "unknown_fields": skipped_unknown,
+        "install_record_hashes": conflicts,
+        "install_records_read": len(records),
+        "note": "只写能验证的字段；查不到的一律保持 unknown。已有值不覆盖。"
+                "install_record_hashes 是另一个程序的哈希口径，仅供人工参考。",
+    }
+
+
+def metadata_coverage() -> dict:
+    """元数据覆盖度统计：哪些字段有多少技能是已知的。"""
+    names = all_skill_names()
+    data = load()
+    fields = {"version": 0, "license": 0, "upstream_ref": 0, "tags": 0,
+              "depends_on": 0, "categories": 0, "content_hash": 0}
+    rows = []
+    for nm in names:
+        m = skill_meta(nm, data)
+        if m is None:
+            continue
+        e = data["skills"].get(nm, {})
+        up = m.get("upstream") or {}
+        got = {
+            "version": bool(m["version"]),
+            "license": bool(m["license"]),
+            "upstream_ref": bool(up.get("ref")),
+            "tags": bool(m["tags"]),
+            "depends_on": bool(m["depends_on"]),
+            "categories": bool(m["categories"]),
+            "content_hash": bool(e.get("content_hash")),
+        }
+        for k, v in got.items():
+            fields[k] += 1 if v else 0
+        rows.append({"name": nm, **got})
+    total = max(1, len(names))
+    return {
+        "total": len(names),
+        "coverage": {k: {"known": v, "unknown": len(names) - v,
+                         "percent": round(100 * v / total, 1)}
+                     for k, v in fields.items()},
+        "skills": rows,
+    }
+
+
 # ---------------------------------------------------------------- 自动分类
 
 def suggest_categories(name: str) -> list[str]:
@@ -1431,32 +2104,36 @@ def seed_catalog(overwrite: bool = False) -> dict:
     自动分类标记 categories_auto=true；人工覆盖表里的条目标记 categories_auto=false，
     后续再跑 seed 也不会改写。
     """
-    data = load()
-    known = set(all_skill_names())
-    auto = manual = uncategorized = 0
-    for nm in sorted(known):
-        m = skill_meta(nm, data)
-        if m is None:
-            continue
-        e = data["skills"].setdefault(nm, {})
-        if not e.get("tags") and m["tags"]:
-            e["tags"] = m["tags"]
-        if not e.get("upstream") and m["upstream"]:
-            e["upstream"] = m["upstream"]
-        if e.get("categories") and not e.get("categories_auto") and not overwrite:
-            manual += 1
-            continue  # 人工分类，不动
-        sug = suggest_categories(nm)
-        if sug:
-            e["categories"] = sug
-            e["categories_auto"] = nm not in _CATEGORY_OVERRIDES
-            if e["categories_auto"]:
-                auto += 1
-            else:
+    with hub.file_lock("catalog"):
+        data = load()
+        known = set(all_skill_names())
+        auto = manual = uncategorized = 0
+        for nm in sorted(known):
+            m = skill_meta(nm, data)
+            if m is None:
+                continue
+            e = data["skills"].setdefault(nm, {})
+            if not e.get("tags") and m["tags"]:
+                e["tags"] = m["tags"]
+            if not e.get("upstream") and m["upstream"]:
+                e["upstream"] = m["upstream"]
+            if e.get("categories") and not e.get("categories_auto") and not overwrite:
                 manual += 1
-        elif not e.get("categories"):
-            uncategorized += 1
-    save(data)
+                continue  # 人工分类，不动
+            sug = suggest_categories(nm)
+            if sug:
+                e["categories"] = sug
+                e["categories_auto"] = nm not in _CATEGORY_OVERRIDES
+                if e["categories_auto"]:
+                    auto += 1
+                else:
+                    manual += 1
+            elif not e.get("categories"):
+                uncategorized += 1
+        try:
+            save(data)
+        except CatalogConflict as e:
+            return {"ok": False, "error": str(e)}
     return {"ok": True, "skills": len(known), "auto_categorized": auto,
             "manual": manual, "uncategorized": uncategorized, "file": str(CATALOG_FILE)}
 
@@ -1468,20 +2145,24 @@ def set_skill_meta(name: str, categories: list | None = None, tags: list | None 
     d = skill_dir(name)
     if d is None:
         return {"ok": False, "error": f"中心库没有这个 skill: {name}"}
-    data = load()
-    e = _entry(d.name, data)
-    if categories is not None:
-        e["categories"] = sorted({str(x).strip() for x in categories if str(x).strip()})
-        e["categories_auto"] = False
-    if tags is not None:
-        e["tags"] = sorted({str(x).strip() for x in tags if str(x).strip()})
-    if depends_on is not None:
-        e["depends_on"] = sorted({str(x).strip() for x in depends_on if str(x).strip()})
-    if upstream is not None:
-        e["upstream"] = upstream
-    if notes is not None:
-        e["notes"] = notes
-    save(data)
+    with hub.file_lock("catalog"):
+        data = load()
+        e = _entry(d.name, data)
+        if categories is not None:
+            e["categories"] = sorted({str(x).strip() for x in categories if str(x).strip()})
+            e["categories_auto"] = False
+        if tags is not None:
+            e["tags"] = sorted({str(x).strip() for x in tags if str(x).strip()})
+        if depends_on is not None:
+            e["depends_on"] = sorted({str(x).strip() for x in depends_on if str(x).strip()})
+        if upstream is not None:
+            e["upstream"] = upstream
+        if notes is not None:
+            e["notes"] = notes
+        try:
+            save(data)
+        except CatalogConflict as e:
+            return {"ok": False, "error": str(e)}
     m = skill_meta(d.name, data)
     return {"ok": True, "skill": _index_row(m, full_desc=True) if m else None}
 
@@ -1497,6 +2178,15 @@ if __name__ == "__main__":
         print(json.dumps(validate_all(), ensure_ascii=False, indent=2))
     elif cmd == "duplicates":
         print(json.dumps(detect_duplicates(), ensure_ascii=False, indent=2))
+    elif cmd == "backups":
+        print(json.dumps(list_catalog_backups(), ensure_ascii=False, indent=2))
+    elif cmd == "verify":
+        print(json.dumps(verify_catalog_backup(sys.argv[2] if len(sys.argv) > 2 else ""),
+                         ensure_ascii=False, indent=2))
+    elif cmd == "rollback":
+        print(json.dumps(rollback_catalog(sys.argv[2] if len(sys.argv) > 2 else ""),
+                         ensure_ascii=False, indent=2))
     else:
-        print("用法: python catalog.py [seed|categories|validate|duplicates]", file=sys.stderr)
+        print("用法: python catalog.py [seed|categories|validate|duplicates|backups|verify <id>|rollback <id>]",
+              file=sys.stderr)
         sys.exit(2)
