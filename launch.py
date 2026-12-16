@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Skill Manager 启动器
+"""Skills Manager 启动器
 
 双击后：
 - 服务已在跑 → 直接开浏览器
@@ -46,7 +46,7 @@ def notify_error(msg):
         from tkinter import messagebox
         root = tk.Tk()
         root.withdraw()
-        messagebox.showerror("Skill Manager 启动失败", msg)
+        messagebox.showerror("Skills Manager 启动失败", msg)
         root.destroy()
     except Exception:
         pass
@@ -63,7 +63,7 @@ def main():
 
     hub = HUB_DIR / "hub.py"
     if not hub.is_file():
-        notify_error(f"找不到 {hub}\n请确认这个启动器放在 Skill Manager 目录里")
+        notify_error(f"找不到 {hub}\n请确认这个启动器放在 Skills Manager 目录里")
         return
 
     py = sys.executable
