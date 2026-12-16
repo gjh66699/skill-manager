@@ -2581,11 +2581,80 @@ def act_agent_cleanup(payload):
 
 
 _push_lock = threading.Lock()
+
+
+# ---------------------------------------------------------------- 跨进程文件锁
+# 多 MCP 进程 / HTTP 服务可能同时改中心库或 catalog.json。
+# 原子写入只能防「半个文件」，防不了「读-改-写」丢更新，这里加锁。
+#
+# 两层：
+#   1. 进程内 threading.RLock —— 同进程多线程（ThreadingHTTPServer 的 handler）互斥，
+#      且可重入；msvcrt.locking 对同进程不同句柄锁同一文件会直接失败。
+#   2. 跨进程文件锁 —— msvcrt.locking / fcntl.flock，挡其它 MCP 进程。
+# 只有拿到进程内锁的线程才去抢文件锁，避免同进程自己把自己堵死。
+
+import contextlib
+
+# 锁实现放在独立模块 sm_lock：hub.py 可能以 __main__ 运行，
+# 而 catalog.py 里 `import hub` 会再加载一份 —— 同一进程两份 hub 实例。
+# 锁状态若放在 hub 里，两份实例各有一把，同进程二次文件锁必然失败。
+from sm_lock import file_lock  # noqa: E402
+
+
 _last_push = {"ts": 0.0}
 PUSH_INTERVAL = 300  # 5 分钟内不重复推送
+SETTINGS_FILE = HUB_DIR / "settings.json"
+
+
+def load_settings() -> dict:
+    if SETTINGS_FILE.is_file():
+        try:
+            d = json.loads(SETTINGS_FILE.read_text(encoding="utf-8-sig"))
+            if isinstance(d, dict):
+                return d
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {}
+
+
+def auto_push_enabled() -> bool:
+    """自动后台推送默认关闭。只有用户显式授权才允许：
+       settings.json 里 {"auto_push": true}，或环境变量 SKILL_MANAGER_AUTO_PUSH=1。"""
+    if str(os.environ.get("SKILL_MANAGER_AUTO_PUSH", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return True
+    return bool(load_settings().get("auto_push") is True)
+
+
+def _git_dirty_paths():
+    """当前工作区有改动的路径集合（相对仓库根，统一用 / 分隔）。
+
+    直接调 subprocess 拿原始字节：git_run 会对输出做 strip，
+    而 porcelain 第一行开头恰好是状态空格，strip 后会把路径切错。
+    """
+    paths = set()
+    try:
+        r = subprocess.run(["git", "status", "--porcelain=v1", "-z"],
+                           cwd=str(central_skills_dir()), capture_output=True,
+                           timeout=60, creationflags=_NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return paths
+    if r.returncode != 0 or not r.stdout:
+        return paths
+    raw = r.stdout.decode("utf-8", "replace")
+    for item in raw.split("\0"):
+        if not item:
+            continue
+        # porcelain v1: "XY path"（XY 两字符 + 一个空格）
+        path = item[3:] if len(item) > 3 and item[2] == " " else item[2:].lstrip()
+        if path:
+            paths.add(path.replace("\\", "/"))
+    return paths
 
 
 def _bg_push():
+    if not auto_push_enabled():
+        log("auto push 已跳过：默认需要用户明确授权（settings.json auto_push=true）")
+        return
     with _push_lock:
         now = time.time()
         if now - _last_push["ts"] < PUSH_INTERVAL:
@@ -2598,19 +2667,30 @@ def _bg_push():
             log(f"auto push 失败: {(err or out)[:120]}")
 
 
-def auto_backup(reason=""):
-    """写操作后自动提交，并后台推送（节流 5 分钟）。
-       任何异常都吞掉，绝不影响主操作。"""
+def auto_backup(reason="", paths=None):
+    """写操作后自动提交（仅提交本次动作改动的路径）。
+
+    - 不提交其他任务未完成的改动：只 add/commit paths 里明确列出的路径；
+      paths 为空时不做任何提交（不退回 git add -A）。
+    - 默认不推送到远程：只有用户显式授权（auto_push=true）才后台推送。
+    任何异常都吞掉，绝不影响主操作。
+    """
     try:
         repo = central_skills_dir()
         if not (repo / ".git").is_dir():
             return
-        git_run(["add", "-A"])
+        if not paths:
+            return
+        rels = sorted({str(p).replace("\\", "/").lstrip("/") for p in paths if p})
+        if not rels:
+            return
+        git_run(["add", "--"] + rels)
         msg = f"auto: {reason}" if reason else "auto backup"
-        rc, out, err = git_run(["commit", "-m", msg])
+        rc, out, err = git_run(["commit", "-m", msg, "--"] + rels)
         if rc != 0:
             return  # 没有改动
-        threading.Thread(target=_bg_push, daemon=True).start()
+        if auto_push_enabled():
+            threading.Thread(target=_bg_push, daemon=True).start()
     except Exception:
         pass
 
@@ -2906,6 +2986,52 @@ def make_handler():
                     return self._send(500, {"commits": []})
             if path == "/api/health":
                 return self._send(200, {"ok": True, "time": now_iso()})
+            # ---------- 逻辑层（catalog）只读端点 ----------
+            if path == "/api/catalog":
+                try:
+                    import catalog
+                    qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                    view = (qs.get("view") or ["overview"])[0]
+                    if view == "categories":
+                        return self._send(200, catalog.categories_overview())
+                    if view == "skills":
+                        return self._send(200, catalog.skill_index(
+                            category=(qs.get("category") or [""])[0],
+                            tag=(qs.get("tag") or [""])[0],
+                            limit=min(200, int((qs.get("limit") or ["200"])[0] or 200)),
+                            offset=int((qs.get("offset") or ["0"])[0] or 0),
+                            full_desc=True))
+                    if view == "detail":
+                        nm = (qs.get("name") or [""])[0]
+                        m = catalog.skill_meta(nm)
+                        if m is None:
+                            return self._send(404, {"ok": False, "error": f"没有这个 skill: {nm}"})
+                        res = catalog.list_resources(m["name"])
+                        m["resources"] = {"dirs": res.get("dirs", []), "files": res.get("files", [])}
+                        return self._send(200, {"ok": True, "skill": m})
+                    if view == "projects":
+                        return self._send(200, catalog.list_projects())
+                    if view == "project":
+                        return self._send(200, catalog.get_project((qs.get("id") or [""])[0]))
+                    if view == "conflicts":
+                        return self._send(200, catalog.detect_conflicts())
+                    if view == "coverage":
+                        return self._send(200, catalog.metadata_coverage())
+                    if view == "effect":
+                        return self._send(200, catalog.verify_project_effect(
+                            (qs.get("id") or [""])[0], agent=(qs.get("agent") or [""])[0]))
+                    if view == "backups":
+                        return self._send(200, catalog.list_catalog_backups(limit=30))
+                    if view == "verify":
+                        r = catalog.verify_catalog_backup((qs.get("id") or [""])[0])
+                        return self._send(200 if r.get("ok") else 400, r)
+                    return self._send(200, {
+                        "revision": catalog.load().get("revision", 0),
+                        "categories": catalog.CATEGORIES,
+                        "file": str(catalog.CATALOG_FILE),
+                    })
+                except Exception:
+                    return self._send(500, {"ok": False, "error": traceback.format_exc()})
             return self._send(404, {"error": "not found"})
 
         def do_POST(self):
@@ -2915,15 +3041,55 @@ def make_handler():
                 body = json.loads(self.rfile.read(n) or b"{}")
             except Exception:
                 body = {}
+            if path == "/api/catalog-action":
+                # 逻辑层写操作：只改 catalog.json，不动任何技能目录
+                try:
+                    import catalog
+                    name = body.get("action")
+                    p = body.get("payload") or {}
+                    with file_lock("catalog"):
+                        if name == "set_skill_metadata":
+                            r = catalog.set_skill_meta(
+                                p.get("name", ""),
+                                categories=p.get("categories"),
+                                tags=p.get("tags"),
+                                depends_on=p.get("depends_on"),
+                                upstream=p.get("upstream"),
+                                notes=p.get("notes"))
+                        elif name == "set_project_profile":
+                            r = catalog.set_project(
+                                p.get("project", ""), name=p.get("name") or "",
+                                path=p.get("path") or "", skills=p.get("skills"),
+                                disabled=p.get("disabled"), recommend=p.get("recommend"),
+                                notes=p.get("notes"))
+                        elif name == "remove_project_profile":
+                            r = catalog.remove_project(p.get("project", ""))
+                        elif name == "rollback_catalog":
+                            r = catalog.rollback_catalog(p.get("id", ""),
+                                                         verify=bool(p.get("verify", True)))
+                        elif name == "backfill_metadata":
+                            r = catalog.backfill_metadata(dry_run=bool(p.get("dry_run", True)))
+                        else:
+                            return self._send(400, {"ok": False, "msg": f"未知操作 {name}"})
+                    return self._send(200, r if isinstance(r, dict) else {"ok": bool(r)})
+                except Exception as e:
+                    log(f"CATALOG ACTION FAIL {body.get('action')}: {e}\n{traceback.format_exc()}")
+                    return self._send(200, {"ok": False, "msg": f"{type(e).__name__}: {e}"})
             if path == "/api/action":
                 name = body.get("action")
                 fn = ACTIONS.get(name)
                 if not fn:
                     return self._send(400, {"ok": False, "msg": f"未知操作 {name}"})
                 try:
-                    ok, msg = fn(body.get("payload") or {})
-                    if ok and name in WRITE_ACTIONS:
-                        auto_backup(msg[:60])
+                    if name in WRITE_ACTIONS:
+                        with file_lock("hub-write"):
+                            before = _git_dirty_paths()
+                            ok, msg = fn(body.get("payload") or {})
+                            if ok:
+                                changed = sorted(_git_dirty_paths() - before)
+                                auto_backup(msg[:60], paths=changed)
+                    else:
+                        ok, msg = fn(body.get("payload") or {})
                     return self._send(200, {"ok": ok, "msg": msg})
                 except Exception as e:
                     log(f"ACTION FAIL {name}: {e}\n{traceback.format_exc()}")
