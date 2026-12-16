@@ -419,6 +419,64 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 .grp.open .grp-b{display:block;animation:panelIn .22s var(--ease) both}
 .names{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 
+/* ================= 逻辑层（catalog） ================= */
+.lcats{display:flex;flex-wrap:wrap;gap:6px}
+.lcat{
+  display:flex;align-items:center;gap:6px;padding:6px 11px;cursor:pointer;
+  background:var(--s2);border:1px solid var(--line);border-radius:8px;
+  font-size:12px;color:var(--ink2);user-select:none;
+  transition:background var(--dur) var(--ease-io),border-color var(--dur);
+}
+.lcat:hover{background:var(--s3);border-color:var(--line2);color:var(--ink)}
+.lcovs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.lcov{
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 12px 10px;background:var(--s2);border:1px solid var(--line);
+  border-radius:8px;font-size:11.5px;color:var(--ink2);overflow:hidden;
+}
+.lcov b{font-weight:560;color:var(--ink);font-variant-numeric:tabular-nums}
+.lcov i{
+  position:absolute;left:0;bottom:0;height:2px;background:var(--ac);
+  border-radius:0 2px 2px 0;transition:width .5s var(--ease);
+}
+.lrow{
+  display:flex;align-items:center;gap:12px;padding:8px 12px;cursor:pointer;
+  border:1px solid transparent;border-bottom-color:var(--line);border-radius:7px;
+  transition:background var(--dur) var(--ease-io);
+}
+.lrow:hover{background:var(--s3)}
+.lname{
+  flex:0 0 210px;font-size:12.5px;color:var(--ink);
+  font-family:ui-monospace,Consolas,monospace;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.lmeta{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
+.lprojs{display:flex;flex-direction:column;gap:6px}
+.lproj{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  background:var(--s2);border:1px solid var(--line);border-radius:8px;font-size:12px;
+}
+.lproj b{font-weight:560;color:var(--ink)}
+.lproj .sp{flex:1}
+.lconf{
+  padding:9px 12px;margin-bottom:6px;font-size:12px;color:var(--warn);
+  border:1px solid rgba(255,201,64,.28);background:rgba(255,201,64,.08);border-radius:8px;
+}
+.lbak{
+  display:flex;align-items:center;gap:8px;padding:7px 12px;
+  border-bottom:1px solid var(--line);font-size:12px;
+}
+.lbak code{color:var(--ac);font-family:ui-monospace,Consolas,monospace}
+.lbak .sp{flex:1}
+.kvline{
+  display:grid;grid-template-columns:110px 1fr;gap:10px;
+  padding:5px 0;border-bottom:1px solid var(--line);font-size:12px;
+}
+.kvline span{color:var(--ink3)}
+.kvline b{font-weight:500;color:var(--ink);word-break:break-all}
+.frow{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.frow label{font-size:12px;color:var(--ink3)}
+
 /* 架构说明 */
 .arch{
   background:var(--s2);border:1px solid var(--line);border-radius:11px;
@@ -851,6 +909,13 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
           <path d="M4 5.1v5.8M12 8.1c0 2.2-1.8 3-8 3.6"/></svg>
         <span class="lb">备份</span><span class="cnt" id="c-git"></span>
       </div>
+      <div class="nav-i" data-p="logic">
+        <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h7"/>
+          <circle cx="12.5" cy="11.5" r="1.6"/></svg>
+        <span class="lb">逻辑</span><span class="cnt" id="c-logic"></span>
+      </div>
     </nav>
 
     <div class="side-f">
@@ -915,6 +980,10 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 
   <div class="panel" id="p-git">
     <div id="git-body"></div>
+  </div>
+
+  <div class="panel" id="p-logic">
+    <div id="logic-body"></div>
   </div>
     </div>
   </div>
@@ -3639,6 +3708,354 @@ async function saveAgents(){
   }catch(e){ toast('bad', '保存失败：' + e.message); }
 }
 
+/* ---------------- 逻辑层（catalog） ---------------- */
+let LG = null;
+
+async function catGet(view, params){
+  const q = new URLSearchParams(params || {});
+  const r = await fetch('/api/catalog?view=' + encodeURIComponent(view) + '&' + q.toString());
+  return r.json();
+}
+
+async function catPost(action, payload){
+  const r = await fetch('/api/catalog-action', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({action, payload: payload || {}})
+  });
+  return r.json();
+}
+
+async function loadLogic(){
+  const el = $('#logic-body');
+  if (!el) return;
+  el.innerHTML = '<div class="empty">正在读取逻辑元数据…</div>';
+  try{
+    const [cats, skills, projects, conflicts, cov, backups] = await Promise.all([
+      catGet('categories'), catGet('skills', {limit: 200, full_desc: 1}),
+      catGet('projects'), catGet('conflicts'), catGet('coverage'), catGet('backups')
+    ]);
+    LG = {cats, skills, projects, conflicts, cov, backups};
+    renderLogic();
+  }catch(e){
+    el.innerHTML = `<div class="empty">读取失败：${esc(e.message)}</div>`;
+  }
+}
+
+function logicSkillRow(s){
+  const cats = (s.categories || []).map(c =>
+    `<span class="chip bl">${esc(c)}</span>`).join('');
+  const tags = (s.tags || []).slice(0, 6).map(t =>
+    `<span class="chip pu">${esc(t)}</span>`).join('');
+  const up = (s.upstream && s.upstream.ref) ? esc(String(s.upstream.ref).slice(0, 40)) : '';
+  return `<div class="lrow" data-name="${esc(s.name)}">
+    <div class="lname">${esc(s.name)}</div>
+    <div class="lmeta">
+      ${s.version ? `<span class="chip ok">v${esc(s.version)}</span>` : '<span class="chip">版本未知</span>'}
+      ${s.license ? `<span class="chip">${esc(s.license)}</span>` : ''}
+      ${cats}${tags}
+      ${up ? `<span class="chip" title="${esc(s.upstream.ref)}">来源 ${up}</span>` : '<span class="chip">来源未知</span>'}
+    </div>
+  </div>`;
+}
+
+function renderLogic(){
+  const el = $('#logic-body');
+  if (!LG){ el.innerHTML = '<div class="empty">还没有数据</div>'; return; }
+  const {cats, skills, projects, conflicts, cov, backups} = LG;
+  const total = cov.total || 0;
+  const covRow = Object.entries(cov.coverage || {}).map(([k, v]) =>
+    `<div class="lcov"><span>${esc(k)}</span><b>${v.known}/${total}</b>
+     <i style="width:${v.percent}%"></i></div>`).join('');
+  const catRows = (cats.categories || []).map(c =>
+    `<div class="lcat" data-cat="${esc(c.id)}"><b>${esc(c.zh)}</b>
+     <span class="chip">${c.count}</span></div>`).join('');
+  const projRows = (projects.projects || []).map(p =>
+    `<div class="lproj"><b>${esc(p.name)}</b>
+     <span class="chip">${p.skill_count} 个技能</span>
+     ${p.missing && p.missing.length ? `<span class="chip bad">缺 ${p.missing.length}</span>` : ''}
+     <button class="ghost sm" onclick="openProject('${esc(p.id)}')">查看</button></div>`).join('');
+  const conf = conflicts || {};
+  const confItems = [];
+  if (conf.duplicate_orchestration) confItems.push(
+    `<div class="lconf">重复编排机制：${esc(conf.duplicate_orchestration.skills.join('、'))}</div>`);
+  (conf.mutual_exclusions || []).forEach(e => confItems.push(
+    `<div class="lconf">互斥：${esc(e.skill)} 声明不要用 ${esc(e.excludes)}</div>`));
+  (conf.scope_violations || []).forEach(e => confItems.push(
+    `<div class="lconf">越界：${esc(e.skill)} 声明 project-only，却挂到 ${e.mounted_on.length} 个 agent</div>`));
+
+  $('#c-logic').textContent = confItems.length || '';
+
+  el.innerHTML = `
+    <div class="sect">
+      <div class="sect-h"><h2>分类</h2>
+        <span class="hint">一个技能可以有多个分类；点击分类筛选下方列表</span>
+        <span class="sp"></span>
+        <button class="ghost sm" onclick="logicFilter('')">全部</button>
+      </div>
+      <div class="lcats">${catRows || '<span class="chip">没有分类数据</span>'}</div>
+    </div>
+
+    <div class="sect">
+      <div class="sect-h"><h2>元数据覆盖度</h2>
+        <span class="hint">查不到的一律保持未知，不编造</span>
+        <span class="sp"></span>
+        <button class="ghost sm" onclick="logicBackfill()">补全可验证字段</button>
+      </div>
+      <div class="lcovs">${covRow}</div>
+    </div>
+
+    <div class="sect">
+      <div class="sect-h"><h2>技能</h2>
+        <span class="hint" id="logic-filter-hint">共 ${skills.total} 个</span>
+        <span class="sp"></span>
+        <input id="logic-q" class="inp" placeholder="搜索名称 / 标签…" oninput="logicRenderSkills()">
+      </div>
+      <div id="logic-skills">${(skills.skills || []).map(logicSkillRow).join('')}</div>
+    </div>
+
+    <div class="sect">
+      <div class="sect-h"><h2>项目技能配置</h2>
+        <span class="hint">按名字引用中心库，不复制文件</span>
+        <span class="sp"></span>
+        <button class="ghost sm" onclick="openProjectForm()">新建</button>
+      </div>
+      <div class="lprojs">${projRows || '<span class="chip">还没有项目配置</span>'}</div>
+    </div>
+
+    <div class="sect">
+      <div class="sect-h"><h2>冲突检测</h2>
+        <span class="hint">只报有明确依据的冲突，不做语义推断</span>
+      </div>
+      ${confItems.length ? confItems.join('') : '<div class="chip ok">没有发现冲突</div>'}
+    </div>
+
+    <div class="sect">
+      <div class="sect-h"><h2>catalog.json 备份</h2>
+        <span class="hint">每次写入前自动快照，可校验后回滚</span>
+      </div>
+      <div style="font-size:12px;color:var(--ink3);margin-bottom:8px">
+        当前 revision <b>${backups.revision}</b> · 快照 ${backups.count} 个
+      </div>
+      ${(backups.backups || []).slice(0, 8).map(b => `
+        <div class="lbak">
+          <code>${esc(b.id)}</code>
+          <span class="chip">rev ${b.revision}</span>
+          <span class="chip" title="${esc(b.sha256)}">${esc(String(b.sha256).slice(0, 10))}</span>
+          <span style="color:var(--ink3);font-size:11.5px">${esc(b.time)}</span>
+          <span class="sp"></span>
+          <button class="ghost sm" onclick="logicVerify('${esc(b.id)}')">校验</button>
+          <button class="ghost sm" onclick="logicRollback('${esc(b.id)}')">回滚</button>
+        </div>`).join('') || '<div class="chip">还没有快照</div>'}
+    </div>`;
+
+  document.querySelectorAll('.lcat').forEach(x => x.onclick = () => logicFilter(x.dataset.cat));
+  document.querySelectorAll('.lrow').forEach(x => x.onclick = () => openSkillMeta(x.dataset.name));
+}
+
+function logicFilter(cat){
+  LG.filterCat = cat;
+  const hint = $('#logic-filter-hint');
+  if (hint) hint.textContent = cat ? `分类：${cat}` : `共 ${LG.skills.total} 个`;
+  logicRenderSkills();
+}
+
+function logicRenderSkills(){
+  const box = $('#logic-skills');
+  if (!box || !LG) return;
+  const q = ($('#logic-q')?.value || '').trim().toLowerCase();
+  const rows = (LG.skills.skills || []).filter(s => {
+    if (LG.filterCat && !(s.categories || []).includes(LG.filterCat)) return false;
+    if (!q) return true;
+    return s.name.toLowerCase().includes(q)
+      || (s.tags || []).some(t => t.toLowerCase().includes(q))
+      || (s.description || '').toLowerCase().includes(q);
+  });
+  box.innerHTML = rows.length ? rows.map(logicSkillRow).join('')
+    : '<div class="empty">没有匹配的技能</div>';
+  document.querySelectorAll('.lrow').forEach(x => x.onclick = () => openSkillMeta(x.dataset.name));
+}
+
+async function openSkillMeta(name){
+  const d = await catGet('detail', {name});
+  if (!d.ok){ toast('bad', d.error || '读取失败'); return; }
+  const s = d.skill;
+  const line = (k, v) => v ? `<div class="kvline"><span>${k}</span><b>${esc(v)}</b></div>` : '';
+  const dirs = (s.resources?.dirs || []).map(x => `<span class="chip">${esc(x.dir)}/${x.files}</span>`).join('');
+  openModal('技能元数据 · ' + s.name, `
+    <div style="font-size:12.5px;line-height:1.9">
+      ${line('标题', s.title)}
+      ${line('版本', s.version || '未知')}
+      ${line('许可证', s.license || '未知')}
+      ${line('范围', s.scope || 'global')}
+      ${line('兼容性', s.compatibility || '')}
+      <div class="kvline"><span>分类</span><b>${(s.categories || []).map(esc).join('、') || '未分类'}</b></div>
+      <div class="kvline"><span>标签</span><b>${(s.tags || []).map(esc).join('、') || '无'}</b></div>
+      <div class="kvline"><span>依赖</span><b>${(s.depends_on || []).map(esc).join('、') || '无'}</b></div>
+      ${line('上游', (s.upstream || {}).ref || '未知')}
+      ${line('路径', s.path)}
+      ${line('SKILL.md', s.skill_md_bytes + ' 字节 / 正文 ' + s.body_chars + ' 字符')}
+      <div class="kvline"><span>资源</span><b>${dirs || '无'}</b></div>
+      <div style="margin-top:10px;color:var(--ink3);font-size:11.5px">
+        字段来源：${Object.entries(s.sources || {}).map(([k, v]) => `${k}=${esc(v)}`).join(' · ')}
+      </div>
+    </div>`,
+    [{label:'编辑元数据', cls:'primary', fn:() => openSkillMetaForm(s.name)},
+     {label:'关闭', cls:'ghost', fn:closeModal}]);
+}
+
+function openSkillMetaForm(name){
+  const s = (LG.skills.skills || []).find(x => x.name === name) || {name};
+  openModal('编辑元数据 · ' + name, `
+    <div style="font-size:12.5px;line-height:1.9">
+      <div class="frow"><label>分类（逗号分隔）</label>
+        <input id="fm-cats" class="inp" value="${esc((s.categories || []).join(','))}"></div>
+      <div class="frow"><label>标签（逗号分隔）</label>
+        <input id="fm-tags" class="inp" value="${esc((s.tags || []).join(','))}"></div>
+      <div class="frow"><label>依赖技能（逗号分隔）</label>
+        <input id="fm-deps" class="inp" value="${esc((s.depends_on || []).join(','))}"></div>
+      <div class="frow"><label>上游来源 URL</label>
+        <input id="fm-up" class="inp" value="${esc((s.upstream || {}).ref || '')}"></div>
+      <div style="color:var(--ink3);font-size:11.5px;margin-top:8px">
+        填了分类视为人工分类，之后不会被自动分类覆盖。
+      </div>
+    </div>`,
+    [{label:'保存', cls:'primary', fn:() => saveSkillMeta(name)},
+     {label:'取消', cls:'ghost', fn:closeModal}]);
+}
+
+const splitList = v => v.split(/[,，]/).map(x => x.trim()).filter(Boolean);
+
+async function saveSkillMeta(name){
+  const payload = {
+    name,
+    categories: splitList($('#fm-cats').value),
+    tags: splitList($('#fm-tags').value),
+    depends_on: splitList($('#fm-deps').value),
+  };
+  const up = $('#fm-up').value.trim();
+  if (up) payload.upstream = {type:'git', ref: up};
+  const j = await catPost('set_skill_metadata', payload);
+  toast(j.ok ? 'ok' : 'bad', j.ok ? '已保存' : (j.error || '保存失败'));
+  closeModal();
+  loadLogic();
+}
+
+async function openProject(id){
+  const p = await catGet('project', {id});
+  if (!p.ok){ toast('bad', p.error || '读取失败'); return; }
+  openModal('项目技能配置 · ' + p.name, `
+    <div style="font-size:12.5px;line-height:1.9">
+      <div class="kvline"><span>id</span><b>${esc(p.id)}</b></div>
+      <div class="kvline"><span>路径</span><b>${esc(p.path || '未填')}</b></div>
+      <div class="kvline"><span>声明</span><b>${(p.declared || []).map(esc).join('、')}</b></div>
+      <div class="kvline"><span>禁用</span><b>${(p.disabled || []).map(esc).join('、') || '无'}</b></div>
+      <div class="kvline"><span>实际启用</span><b>${(p.enabled || []).map(esc).join('、')}</b></div>
+      <div class="kvline"><span>缺失</span><b>${(p.missing || []).map(esc).join('、') || '无'}</b></div>
+      <div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;
+                  background:var(--bg2);color:var(--ink3);font-size:11.5px;line-height:1.7">
+        这是<strong>逻辑集合</strong>，不改动任何 agent 的 skills 目录。
+        它决定协调者写简报时该要求加载哪些技能，不是 agent 实际能看到的范围。
+      </div>
+    </div>`,
+    [{label:'检查是否生效', cls:'primary', fn:() => openProjectEffect(id)},
+     {label:'编辑', cls:'', fn:() => openProjectForm(id)},
+     {label:'关闭', cls:'ghost', fn:closeModal}]);
+}
+
+async function openProjectEffect(id){
+  const r = await catGet('effect', {id});
+  if (!r.ok){ toast('bad', r.error || '读取失败'); return; }
+  const rows = (r.agents || []).slice(0, 12).map(a => `
+    <div class="kvline"><span>${esc(a.agent)}${a.whole_dir_linked ? '（整目录）' : ''}</span>
+      <b>可见 ${a.visible_count} · profile ${a.profile_enabled} · 超出 ${a.outside_profile}</b></div>`).join('');
+  openModal('生效检查 · ' + id, `
+    <div style="font-size:12.5px;line-height:1.9">
+      <div style="padding:10px 12px;border:1px solid var(--line2);border-radius:8px;
+                  background:var(--bg2);margin-bottom:10px">
+        机制：<b>${esc(r.mechanism)}</b><br>
+        <span style="color:var(--ink3);font-size:11.5px">${esc(r.explanation)}</span>
+      </div>
+      <div class="kvline"><span>已生效</span><b>${esc(r.enforced_on.join('、') || '无')}</b></div>
+      <div class="kvline"><span>未生效</span><b>${r.not_enforced_on.length} 个 agent</b></div>
+      <div style="margin-top:8px">${rows}</div>
+      <div style="margin-top:10px;color:var(--ink3);font-size:11.5px">${esc(r.how_to_enforce)}</div>
+    </div>`,
+    [{label:'关闭', cls:'primary', fn:closeModal}]);
+}
+
+function openProjectForm(id){
+  const p = id ? (LG.projects.projects || []).find(x => x.id === id) : null;
+  openModal(id ? '编辑项目 · ' + id : '新建项目配置', `
+    <div style="font-size:12.5px;line-height:1.9">
+      <div class="frow"><label>项目 id</label>
+        <input id="pf-id" class="inp" value="${esc(p ? p.id : '')}" ${p ? 'disabled' : ''}></div>
+      <div class="frow"><label>显示名</label>
+        <input id="pf-name" class="inp" value="${esc(p ? p.name : '')}"></div>
+      <div class="frow"><label>项目路径</label>
+        <input id="pf-path" class="inp" value="${esc(p ? p.path : '')}"></div>
+      <div class="frow"><label>技能（逗号分隔，引用中心库）</label>
+        <input id="pf-skills" class="inp" value="${esc(p ? (p.skills || []).join(',') : '')}"></div>
+      <div style="color:var(--ink3);font-size:11.5px;margin-top:8px">
+        只登记技能名，不复制文件。保存后可用「检查是否生效」确认它对 agent 的实际影响。
+      </div>
+    </div>`,
+    [{label:'保存', cls:'primary', fn:() => saveProject(p ? p.id : null)},
+     {label:'取消', cls:'ghost', fn:closeModal}]);
+}
+
+async function saveProject(existingId){
+  const id = existingId || $('#pf-id').value.trim();
+  if (!id){ toast('bad', '项目 id 不能为空'); return; }
+  const j = await catPost('set_project_profile', {
+    project: id, name: $('#pf-name').value.trim(), path: $('#pf-path').value.trim(),
+    skills: splitList($('#pf-skills').value),
+  });
+  toast(j.ok ? 'ok' : 'bad', j.ok ? '已保存' : (j.error || '保存失败'));
+  closeModal();
+  loadLogic();
+}
+
+async function logicBackfill(){
+  const j = await catPost('backfill_metadata', {dry_run: true});
+  if (!j.ok){ toast('bad', j.error || '预览失败'); return; }
+  openModal('补全预览', `
+    <div style="font-size:12.5px;line-height:1.9">
+      将写入 <b>${j.filled_count}</b> 个技能的可验证字段；已有值不覆盖。
+      <div style="margin-top:8px;max-height:260px;overflow:auto;font-size:11.5px;color:var(--ink3)">
+        ${Object.entries(j.filled || {}).slice(0, 40).map(([k, v]) =>
+          `<div>${esc(k)} → ${esc(Object.keys(v).join(', '))}</div>`).join('')}
+      </div>
+      <div style="margin-top:10px;color:var(--ink3);font-size:11.5px">${esc(j.note || '')}</div>
+    </div>`,
+    [{label:'确认写入', cls:'primary', fn:async () => {
+       const r = await catPost('backfill_metadata', {dry_run: false});
+       toast(r.ok ? 'ok' : 'bad', r.ok ? `已写入 ${r.filled_count} 个技能` : (r.error || '失败'));
+       closeModal(); loadLogic(); }},
+     {label:'取消', cls:'ghost', fn:closeModal}]);
+}
+
+async function logicVerify(id){
+  const r = await catGet('verify', {id});
+  if (!r.ok){
+    toast('bad', '校验失败：' + (r.error || 'sha256 不一致'));
+    return;
+  }
+  toast('ok', `校验通过 · rev ${r.revision} · sha256 ${String(r.actual).slice(0, 10)}`);
+}
+
+async function logicRollback(id){
+  openModal('确认回滚', `
+    <div style="font-size:12.5px;line-height:1.9">
+      把 catalog.json 回滚到 <code>${esc(id)}</code>。<br>
+      回滚前会先把当前版本再存一份快照，校验不通过则拒绝。
+    </div>`,
+    [{label:'确认回滚', cls:'primary', fn:async () => {
+       const r = await catPost('rollback_catalog', {id, verify: true});
+       toast(r.ok ? 'ok' : 'bad', r.ok ? `已回滚到 ${r.rolled_back_to}` : (r.error || '回滚失败'));
+       closeModal(); loadLogic(); }},
+     {label:'取消', cls:'ghost', fn:closeModal}]);
+}
+
 /* ---------------- ui utils ---------------- */
 function openModal(title, body, buttons){
   $('#modal').innerHTML = `
@@ -3665,13 +4082,14 @@ function toast(kind, msg){
   tt = setTimeout(() => el.className = '', 3600);
 }
 
-const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', git:'备份'};
+const PTITLE = {diag:'诊断', skills:'Skills', mcp:'MCP', git:'备份', logic:'逻辑'};
 function switchPanel(id){
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   document.querySelectorAll('.nav-i').forEach(x => x.classList.toggle('on', x.dataset.p === id));
   document.querySelectorAll('.panel').forEach(x => x.classList.toggle('on', x.id === 'p-' + id));
   $('#ptitle').textContent = PTITLE[id] || id;
   if (id === 'diag' && !STAR) requestAnimationFrame(renderStar);
+  if (id === 'logic') loadLogic();
 }
 document.querySelectorAll('.nav-i').forEach(n => n.onclick = () => switchPanel(n.dataset.p));
 if (PTITLE[location.hash.slice(1)]) switchPanel(location.hash.slice(1));
