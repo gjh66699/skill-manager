@@ -29,6 +29,7 @@
       ]
     }
   },
+  "revision": 13,
   "skills": {
     "agent-browser__skillhub": {
       "categories": [
@@ -36,16 +37,24 @@
         "frontend"
       ],
       "categories_auto": false,
+      "content_hash": "e40954f43a6e454002ab2c03dc923ad141d4012a0fa81a4246d3cc8f3b39e569",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "upstream": {
         "ref": "@clawhub_rez0/agent-browser",
         "type": "skillhub"
-      }
+      },
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "agent-context-protocol": {
       "categories": [
         "core-orchestration"
       ],
       "categories_auto": false,
+      "content_hash": "f1cf1ec44223f6c09600f8686c22483b578bcce06bc4176b227bd575fd8c15b2",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "notes": "跨执行框架复用的多 Agent 上下文协议。",
       "tags": [
         "context",
@@ -59,62 +68,81 @@
         "协调者",
         "多智能体",
         "渐进式加载"
-      ]
+      ],
+      "version": "1.0.0",
+      "version_source": "metadata"
+    },
+    "agent-e-storage": {
+      "content_hash": "159dfd78180703f597355be69252a0c85f1739669588e403a43817588d054525"
     },
     "agent-reach": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "83cd148b5378c4dfb5b79156a8d998f0c3e55140d85e4e3c4f6c0708aa751fb9",
+      "version": "1.6.1",
+      "version_source": "metadata"
     },
     "agnes-image": {
       "categories": [
         "ai-ml"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "c4e187c37179ff51585c14f8462bbd7fd35a405aa20b090f7806fbf2e50de548"
     },
     "agnes-video": {
       "categories": [
         "ai-ml"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "88f376395a6edeb7b343b766ba64507430d422ebf4753c3b543fa3d3b44c32cc"
     },
     "ai-music-video-clip-maker": {
       "categories": [
         "ai-ml"
       ],
       "categories_auto": false,
+      "content_hash": "e9bd5d8c2410b07c685233b2c4589c4ece103fde53fbbca4e9693c5d74b4d58d",
       "upstream": {
         "ref": "@user_87b8e34f/ai-music-video-clip-maker",
         "type": "skillhub"
-      }
+      },
+      "version": "0.2.9",
+      "version_source": "sidecar"
     },
     "apple-design": {
       "categories": [
         "frontend",
         "architecture"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "fb7da1980c46e2f9c61ba1d0f2cb3b81f320ffc85911db25b8c0a701f8d70523"
     },
     "astryx": {
       "categories": [
         "frontend",
         "architecture"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "e7bc2f1a4f2a3e83a8996a9a3d5c3aee2dd6808abd0b9f625ecd00000ad9d2c9"
     },
     "audio-downloader": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "9f1056903cd4e354ded05c221a20f852057e00c3aad52a617c440931f1bfb581",
+      "version": "1.0.0",
+      "version_source": "metadata"
     },
     "autoglm-browser-agent": {
       "categories": [
         "testing",
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "18eda2f6fc219f7a714ce5cfb811e09e942fe6c2d048ea1112155b5b61cc5352"
     },
     "browser-skill": {
       "categories": [
@@ -122,29 +150,37 @@
         "frontend"
       ],
       "categories_auto": false,
+      "content_hash": "2b89685467fb9585ee38ae99012fdd5233a90482561187e31dc5df12991c66f8",
       "upstream": {
         "ref": "marketplace",
         "type": "marketplace"
-      }
+      },
+      "version": "1.0.10",
+      "version_source": "frontmatter"
     },
     "chrome-extensions": {
       "categories": [
         "software-engineering",
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "8240aa87362dc66709c09fd0c5c8818683dbd845b6e98207fb1dc7870957fcb4"
     },
     "claude-design": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "e56cd9dea1fa26a04d940306f93bbf3aab0f8f3f6d5851da5d0d3c4bec5c4568"
     },
     "computer-operator": {
       "categories": [
         "software-engineering"
       ],
       "categories_auto": false,
+      "content_hash": "4120fb4377da9ffe2f0ccf06ef0e99d800133df551f30ab730e4c82abcff1c32",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "tags": [
         "桌面自动化",
         "电脑代操作",
@@ -153,13 +189,18 @@
       "upstream": {
         "ref": "marketplace",
         "type": "marketplace"
-      }
+      },
+      "version": "1.4.5",
+      "version_source": "frontmatter"
     },
     "computer-use": {
       "categories": [
         "software-engineering"
       ],
       "categories_auto": false,
+      "content_hash": "2c6a0323ac7e6964b3db88650f7271ecd60a61166b58aded2d039d138734e17e",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "upstream": {
         "ref": "https://github.com/injaneity/pi-computer-use",
         "type": "unknown"
@@ -170,6 +211,7 @@
         "software-engineering"
       ],
       "categories_auto": false,
+      "content_hash": "19868bb8b2559fd2f479576941001a2b4acde20a6f575d00b16cd6c231f9c25c",
       "tags": [
         "skill",
         "windows",
@@ -180,14 +222,19 @@
       "upstream": {
         "ref": "@clawhub_wimi321/computer-use-windows",
         "type": "skillhub"
-      }
+      },
+      "version": "0.1.1",
+      "version_source": "frontmatter"
     },
     "create-skill": {
       "categories": [
         "core-orchestration",
         "ai-ml"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "4ae8c8db3e525472b73672cc5d3fcf503a0b73ae2a24a22ca1d3fc68d02544de",
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "delivery-no-pseudoblock": {
       "categories": [
@@ -195,10 +242,13 @@
         "testing"
       ],
       "categories_auto": false,
+      "content_hash": "c329d31a24ffd88daf1e9d01e01d6c81d1b9be7a03ad865fd3580a8e4ae83a46",
       "upstream": {
         "ref": "marketplace",
         "type": "marketplace"
-      }
+      },
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "dev-god": {
       "categories": [
@@ -207,173 +257,247 @@
         "architecture"
       ],
       "categories_auto": false,
+      "content_hash": "818b608b896f4e977d0ba805d22184cde65162a36bc8e5fa4b515fb4f1720bbf",
       "upstream": {
         "ref": "@ake/dev-god",
         "type": "skillhub"
-      }
+      },
+      "version": "1.2.4",
+      "version_source": "metadata"
     },
     "docx": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "f4dba723ca8c3afcfa6ea8f6015f9a04cf45d46ca12e9bc5c85d1bc859b7a7b8",
+      "license": "Proprietary",
+      "license_source": "frontmatter",
+      "version": "2.0.0",
+      "version_source": "frontmatter"
     },
     "douyin-open-cli": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "89cff1c20de9e2075747e27da01805fc12683a284cba17430f26f1994cad96fb"
     },
     "ego-browser": {
       "categories": [
         "testing",
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "0e553bd0302a27be4973e1485ac5eb2b9f7c40c1000bfe2df41a56e502ca8e37",
+      "version": "2.3.0",
+      "version_source": "metadata"
     },
     "find-skills": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "0beb7471a595ddd72c917f81361c8f9472f6758578b25655f2c7becb95494468",
+      "tags": []
     },
     "grill-me": {
       "categories": [
         "core-orchestration"
       ],
       "categories_auto": false,
+      "content_hash": "d2fe7c75c7b476ce62c9484ba0d07916f3fe85ea2bdb54e684a6bd99cc55ba2d",
+      "tags": [],
       "upstream": {
         "ref": "https://github.com/mattpocock/skills",
         "type": "marketplace"
-      }
+      },
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "gsap-animation-assistant": {
       "categories": [
         "frontend"
       ],
       "categories_auto": false,
+      "content_hash": "1889ce27a773b0a3ba589b970cd8eae364160961b22d55ed6f003513c4a35819",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "upstream": {
         "ref": "https://github.com/greensock/gsap-skills",
         "type": "marketplace"
-      }
+      },
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "gsap-core": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "097ebed7d9b1e946c8d025b2bbbe1bfce69e04c5ef0a527ea703c01575b46be4",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-frameworks": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "e88957fad2a9913264dd4daa08e2bfae9456f9fad3567c7939603bdc8c534b75",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-performance": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "9b516c4f92dd4ed29ceb86edc0ea9557ea75da89b26fa0b643d70b5ef1af4204",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-plugins": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "3cd8077f37fee17a7f1f46a59dab92b01adeddb09bd4cac7c4ad7077819cb6ca",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-react": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "ad6910cd78b5351d8fe27bf97f4ecf0d8fea19e1fb77dfbb9e77661a05696e16",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-scrolltrigger": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "3934e5f60981d47f694946f463003c9cc5e1a4481623c66a29d260aabc4aff47",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-timeline": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "cdd82e24535738ca61f786fdd26c7566245de6150ac9876ab74e12277296d231",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "gsap-utils": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "87561ca4b123684a6aa698d077043cff34cd27e09e961b80bf04d30fe465d7be",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "hallmark": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "2759fa07f8bfed00ee228014c9dccbf6db7f5c27d8971ff34c9ca6384f2d2baf",
+      "version": "2.0.0",
+      "version_source": "frontmatter"
     },
     "install-skill-dependency": {
       "categories": [
         "debugging",
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "149fb8a06279be5331e67af46d3f9b40529c987403ac31752019e9df7616c649",
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "magic-hand-windows": {
       "categories": [
         "software-engineering"
       ],
       "categories_auto": false,
+      "content_hash": "32c6114a08cbe4074a03d73bd65ff4ddc876a386266a45f7f527c970dae95bf5",
       "upstream": {
         "ref": "marketplace",
         "type": "marketplace"
-      }
+      },
+      "version": "1.1.0",
+      "version_source": "frontmatter"
     },
     "manage-skills": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "06466d7ff1a2ac0ad0a9cb2d8246c2f6da312daaf653daabc6c0fee9811af43c",
+      "upstream": {
+        "ref": "https://github.com/xingkongliang/skills-manager.git",
+        "type": "git"
+      },
+      "upstream_source": "install-db"
     },
     "meshy-3d-generation": {
       "categories": [
         "3d-rendering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "7f90740ed3e9107f1b0afd0f630c0c508d2968a27bb1191b3a6820ea2826b2bb",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "meshy-3d-printing": {
       "categories": [
         "3d-rendering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "27c2488613df39ded7e082d3b8f93786491ac8f1e8823241a26b9f39c71f730c",
+      "license": "MIT",
+      "license_source": "frontmatter"
     },
     "meshy-dcc": {
       "categories": [
         "3d-rendering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "ced6bc71d7f6c0461e57c9dd8cd5dfa4f70dc18ffa5419ce7b015be424150e46"
     },
     "modern-web-guidance": {
       "categories": [
         "frontend",
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "0a064c33093c274af18ba5e6b686d736798e839de88038ba64e9969348841dea"
     },
     "motion-lab": {
       "categories": [
         "frontend"
       ],
       "categories_auto": false,
+      "content_hash": "e5a9181b02706d8e78381405461125c9a4c99d5985877899a0dfda44876deef7",
       "upstream": {
         "ref": "skillhub",
         "type": "skillhub"
-      }
+      },
+      "version": "1.0.1",
+      "version_source": "sidecar"
     },
     "nextjs-apple-landing": {
       "categories": [
         "frontend"
       ],
       "categories_auto": false,
+      "content_hash": "4e52f38c59e53095ffd4091b123434a396314baa2a01c454dba87e74e50ad2e4",
       "tags": [
         "nextjs",
         "frontend",
@@ -386,73 +510,114 @@
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "a162b2e4796ed5e789150a3bf16f6c0bf777f5cd5d1f5db605e5699299acdc82",
+      "version": "0.34.7",
+      "version_source": "metadata"
     },
     "openmotion": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "ac9082e9388fba9d52dd8aa28a679c1d1a8e7639e30b3ec6b956e69d7ff89bb9",
+      "upstream": {
+        "ref": "C:\\Users\\gjh66\\.codex/skills\\openmotion",
+        "type": "import"
+      },
+      "upstream_source": "install-db"
     },
     "orca-cli": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "dbb08e1d8d6563634da67bf018d4d2c416b58a17398833d7655f5b7700dbc2f3",
+      "tags": []
     },
     "orca-computer-use": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "4ec03f5d7f15b81c5f8721cdb6e70a612f42cedcb77ad5da1dfc71fca2a1d25f",
+      "tags": []
     },
     "orca-team-local": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "38abdf9f6a5e648e15bbe069f57dc7e2c532fe37a3e045fd435301464e7bd23f",
+      "upstream": {
+        "ref": "C:\\Users\\gjh66\\.dsh\\skills\\orca-team-local",
+        "type": "local"
+      },
+      "upstream_source": "install-db"
     },
     "orchestration": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "221482154924e7c27f41d4cce577179f8191c0a162a8df9ea7c501bbc481bc31",
+      "tags": []
     },
     "pdf": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "eeff4040078bf35989cd5b834e92d640693dbd38d3add10ffd2202e456fa0650",
+      "license": "Proprietary. LICENSE.txt has complete terms",
+      "license_source": "frontmatter",
+      "version": "1.0.1",
+      "version_source": "frontmatter"
     },
     "plugin-creator": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "14f4b6c3012f7f2fc762182351faff38ca56749f2fd3e1a65260f6dc69de6590",
+      "version": "1.7.1",
+      "version_source": "frontmatter"
     },
     "ppt-master": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "c0972b3edfde21bbb41b172faba976b191f7d4278d38da1251c360c0976e99c2",
+      "license": "MIT",
+      "license_source": "metadata",
+      "version": "6.7.3",
+      "version_source": "metadata"
     },
     "pptx": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "ea7c9c0e73dd0a6cdf102abbe8344bcf0836950d2a4b6beccdfb5c3da5223457",
+      "version": "2.0.0",
+      "version_source": "frontmatter"
     },
     "qoderwork-guidance": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "84625e489becab38dd1c83f7662c569ad40185bc5d499de1a41710d5b23bfce6",
+      "version": "1.0.4",
+      "version_source": "frontmatter"
     },
     "rive": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "748b6ccd72c4fa4cc88784578a68ea7934661c4020ba662128a4026bee9429dd"
     },
     "saot-research-preflight": {
       "categories": [
@@ -462,6 +627,7 @@
         "project-specific"
       ],
       "categories_auto": false,
+      "content_hash": "069778db117a3da8bc0a5b6ef40f7a3d69d14aa471911e7ef52c22351f289ce7",
       "depends_on": [],
       "notes": "SAOT 项目专用科研预检技能。scope=project-only，不要全局挂载。",
       "tags": [
@@ -475,7 +641,14 @@
         "摄像机标定",
         "相机标定",
         "足球越位"
-      ]
+      ],
+      "upstream": {
+        "ref": "E:\\AgentWorkspace\\Orca\\Setup\\SkillSources\\saot-research-preflight",
+        "type": "local"
+      },
+      "upstream_source": "install-db",
+      "version": "1.0.0",
+      "version_source": "metadata"
     },
     "senior-developer__skillhub": {
       "categories": [
@@ -483,65 +656,90 @@
         "architecture"
       ],
       "categories_auto": false,
+      "content_hash": "5a890039ee2915a1dd05a74ba4940a0ee750577b291e9a49f0baf9c088dae118",
       "upstream": {
         "ref": "skillhub",
         "type": "skillhub"
-      }
+      },
+      "version": "2.0.0",
+      "version_source": "frontmatter"
     },
     "sensenova-image": {
       "categories": [
         "ai-ml"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "ddf42ba4847b039c64fbfa5358995aa72b6f1ec07f327c338381ba342484b936"
     },
     "toolhub": {
       "categories": [
         "core-orchestration",
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "f41abcda5c4c280dcf3884508e57f9306a14cbdf90f48c525a099c820c848cd1",
+      "tags": []
     },
     "unslop": {
       "categories": [
         "frontend"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "9abf88c2059f18e6fd24bc6178de783de85242991e03d55b587250ccdf7da9e8",
+      "license": "CC-BY-4.0",
+      "license_source": "frontmatter"
     },
     "video-screen-chromakey": {
       "categories": [
         "3d-rendering",
         "computer-vision"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "8662777261548625f8f9ab81d66fd3da665ec868c3726c5494b4663079360cde"
     },
     "vm-error-recovery": {
       "categories": [
         "debugging"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "19917fe5b4222c1e5e83fffdff9cb70650ca508ef9b86e9940f4eb3c7461262c",
+      "version": "1.0.0",
+      "version_source": "frontmatter"
     },
     "web-access": {
       "categories": [
         "software-engineering"
       ],
       "categories_auto": false,
+      "content_hash": "2ae781257f0776dfd3e9422ffb34d7357198a7a4c5fdf7768c915309b4634806",
+      "license": "MIT",
+      "license_source": "frontmatter",
       "upstream": {
         "ref": "https://github.com/eze-is/web-access",
         "type": "marketplace"
-      }
+      },
+      "version": "2.5.4",
+      "version_source": "frontmatter"
     },
     "workbuddy-bridge": {
       "categories": [
         "core-orchestration"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "704030782dd095b425b0681ee5b73f8f614540f2c0ca794cd2bbfb89f2f9e3c9"
     },
     "xlsx": {
       "categories": [
         "software-engineering"
       ],
-      "categories_auto": false
+      "categories_auto": false,
+      "content_hash": "b6be766135253157d7c4499f296aa71a06e0d047b0a770e630e3da5527bc8847",
+      "license": "Proprietary. LICENSE.txt has complete terms",
+      "license_source": "frontmatter",
+      "version": "1.0.1",
+      "version_source": "frontmatter"
     }
   },
+  "updated": "2026-12-16 23:07:05",
   "version": 1
 }
