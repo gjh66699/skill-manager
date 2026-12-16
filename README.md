@@ -9,7 +9,7 @@
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
 [![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
 [![test](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml)
-[![Stars](https://img.shields.io/github/stars/gjh66699/skill-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
+[![Stars](https://img.shields.io/github/stars/gjh66699/skills-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
 
 [English](#english) · [中文](#中文)
 

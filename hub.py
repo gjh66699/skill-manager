@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Skill Manager - 本机 AI 工具的 skills / MCP / plugins 统一管理器
+Skills Manager - 本机 AI 工具的 skills / MCP / plugins 统一管理器
 
 只做三件事：
   1. 扫描：把散落在各 agent 目录下的 skills、MCP 配置、插件汇总成一张表
@@ -1145,6 +1145,9 @@ def scan():
     for aid, ms in sorted(copy_by_agent.items()):
         if not is_enabled(aid, acfg):
             continue
+        # 这些 agent 只能加载实体目录，副本就是正常状态，不能建议改链接。
+        if aid in COPY_MOUNT_AGENTS:
+            continue
         lib = [m for m in ms if m["name"] in central_names]
         local = [m for m in ms if m["name"] not in central_names]
         label = PRETTY.get(aid, aid)
@@ -1933,6 +1936,8 @@ def _bulk_link(aid, only_lib=True):
     sd = Path(a["skills_dir"])
     if _is_whole_linked(sd):
         return [], [], 0, f"{aid} 的 skills 目录已整体指向中心库，无需处理"
+    if aid in COPY_MOUNT_AGENTS:
+        return [], [], 0, f"{aid} 只能使用实体副本，不能转为链接"
     cen = central_skills_dir()
     ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     done, fail, skip = [], [], 0
@@ -2172,7 +2177,8 @@ def act_skill_distribute(payload):
             continue
         p = Path(sd)
         need_copy = a["id"] in COPY_MOUNT_AGENTS
-        if _is_whole_linked(p) and not need_copy:
+        # 整目录已指向中心库时，里面就是中心库本体，绝不能逐个改写。
+        if _is_whole_linked(p):
             continue
         added = 0
         swapped = 0
@@ -2969,7 +2975,7 @@ def main():
         print("端口都被占用，放弃", file=sys.stderr)
         return
     url = f"http://{args.host}:{port}/"
-    print(f"Skill Manager 已启动: {url}")
+    print(f"Skills Manager 已启动: {url}")
     print(f"  中心库: {central_skills_dir()}")
     print(f"  备份:   {BACKUP_DIR}")
     if args.open:

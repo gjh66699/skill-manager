@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Skill Manager · 统一 skill 库</title>
+<title>Skills Manager · 统一 skill 库</title>
 <link rel="icon" type="image/svg+xml" href="/brand/icons/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/brand/icons/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/brand/png/light/logo-light-180.png">
 <style>
 /* ============================================================
-   Skill Manager · "Hub & Spoke" design language
+   Skills Manager · "Hub & Spoke" design language
    主视觉：中心库向 24 个 agent 辐射的星图
    色彩：近黑画布 + 单色表面阶梯 + 语义色只在数据上出现
    ============================================================ */
@@ -814,7 +814,7 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         </g>
       </svg>
       <div>
-        <div class="tx1">Skill Manager</div>
+        <div class="tx1">Skills Manager</div>
         <div class="tx2">统一 skill 库</div>
       </div>
     </div>
@@ -950,6 +950,57 @@ async function load(showToast){
   }
 }
 
+async function runAction(action, payload, options){
+  const opts = options || {};
+  if (!opts.silent) toast('ok', '正在执行，请稍候…');
+  try{
+    const r = await fetch('/api/action', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({action, payload: payload || {}})
+    });
+    const j = await r.json().catch(() => ({
+      ok:false, msg:`服务返回了无效响应（HTTP ${r.status}）`
+    }));
+    if (!r.ok) throw new Error(j.msg || j.error || `HTTP ${r.status}`);
+    if (!opts.silent) toast(j.ok ? 'ok' : 'bad', j.msg || (j.ok ? '执行完成' : '没有可执行的项目'));
+    if (opts.refresh !== false) await load();
+    return j;
+  }catch(e){
+    if (!opts.silent) toast('bad', '执行失败：' + e.message);
+    return {ok:false, msg:e.message};
+  }
+}
+
+async function executeFix(fix, title, button){
+  const oldText = button.textContent;
+  button.disabled = true;
+  button.textContent = '执行中…';
+  const cancel = document.querySelector('#modal .modal-f button:first-child');
+  if (cancel) cancel.disabled = true;
+  const body = document.querySelector('#modal .modal-b');
+  let live = document.getElementById('fix-live');
+  if (!live && body){
+    live = document.createElement('div');
+    live.id = 'fix-live';
+    live.style.cssText = 'margin-bottom:14px;padding:12px 14px;border:1px solid var(--line2);border-radius:9px;background:var(--bg2);font-size:12.5px;color:var(--ink2)';
+    body.prepend(live);
+  }
+  if (live) live.innerHTML = `${LOGO_LOADING}正在执行「${esc(title)}」，请稍候…`;
+
+  const result = await runAction(fix.action, fix.payload, {silent:true, refresh:false});
+  const ok = !!result.ok;
+  const msg = result.msg || (ok ? '执行完成' : '没有可执行的项目');
+  openModal(ok ? '执行完成' : '执行失败', `
+    <div style="font-size:13px;line-height:1.8">
+      <div style="color:${ok ? 'var(--ok)' : 'var(--err)'};font-weight:600;margin-bottom:8px">
+        ${ok ? '✓' : '!'} ${esc(title)}
+      </div>
+      <pre style="margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;color:var(--ink2)">${esc(msg)}</pre>
+    </div>`,
+    [{label:'关闭', cls: ok ? 'primary' : 'ghost', fn:closeModal}]);
+  await load();
+}
+
 function render(){
   const st = S.stats;
   $('#sub').innerHTML = `${st.agents} 个 agent · 中心库 <code style="color:var(--ink2)">${esc(S.central.dir)}</code> · ${esc(S.generated)}`;
@@ -1030,7 +1081,7 @@ function openStarAgent(a){
 
 function renderStar(){
   const el = $('#star');
-  if (!el) return;
+  if (!el || !S) return;
   if (STAR){ STAR.destroy(); STAR = null; }
 
   const agents = (S.agents || []).slice();
@@ -1656,7 +1707,7 @@ function renderLibrary(classes, byName, desc, cen){
       <div class="library-detail-overlay" id="library-detail-overlay"></div>
       <div class="library-progress" id="library-progress"><div class="library-progress-fill" id="library-progress-fill"></div></div>
       <div class="library-index" id="library-index">01 / ${String(Math.max(1,Math.ceil(books.length/10))).padStart(2,'0')}</div>
-      <div class="library-help">划过书脊有波浪 · 拖动旋转 · 滚轮浏览 · 点击取书 · 再点翻开</div>
+      <div class="library-help">悬停书脊向前弹出 · 拖动旋转 · 滚轮浏览 · 点击取书 · 再点翻开</div>
     </div></section>`;
   if (!window.THREE){
     $('#library-viewport').innerHTML = `<div class="library-fallback">${books.map(b =>
@@ -1701,32 +1752,40 @@ function initLibrary3D(data){
   const stars = new T.Points(starGeo,new T.PointsMaterial({color:0x8bc7ff,size:.035,transparent:true,opacity:.55}));
   scene.add(stars);
 
-  const columns = host.clientWidth < 650 ? 8 : 12;
+  const columns = host.clientWidth < 650 ? 12 : host.clientWidth < 950 ? 18 : 22;
   const rows = Math.ceil(data.length / columns);
-  const xStep = .5, yStep = 2.2, visibleRows = 3;
+  const xStep = .29, yStep = 2.2, visibleRows = 3;
   const rowY = row => 2.15 - row * yStep;
   const maxScroll = Math.max(0,(rows-visibleRows)*yStep);
-  let scrollTarget = 0, targetRotX = -.05, targetRotY = -.14;
+  let scrollTarget = 0, targetRotX = -.025, targetRotY = -.045;
   world.rotation.set(targetRotX,targetRotY,0);
 
-  const shelfWidth = columns*xStep + .8;
-  const boardMat = new T.MeshStandardMaterial({color:0x1a2c42,metalness:.78,roughness:.22,transparent:true,opacity:.92});
-  const backMat = new T.MeshStandardMaterial({color:0x254a6c,metalness:.35,roughness:.35,transparent:true,opacity:.13,side:T.DoubleSide});
-  const glowMat = new T.MeshBasicMaterial({color:0x55d7ff,transparent:true,opacity:.5});
+  // 完整的现代柜体：窄缝隔板、连续侧板、背板、顶板和底座。
+  const shelfWidth = columns*xStep + .56;
+  const boardMat = new T.MeshStandardMaterial({color:0x182636,metalness:.68,roughness:.3});
+  const frameMat = new T.MeshStandardMaterial({color:0x101b28,metalness:.76,roughness:.26});
+  const backMat = new T.MeshStandardMaterial({color:0x172b3f,metalness:.25,roughness:.52,side:T.DoubleSide});
+  const glowMat = new T.MeshBasicMaterial({color:0x65d9ff,transparent:true,opacity:.34});
   for (let row=0;row<rows;row++){
-    const board = new T.Mesh(new T.BoxGeometry(shelfWidth,.07,1.62),boardMat);
-    board.position.set(0,rowY(row)-.935,.1); shelf.add(board);
-    const back = new T.Mesh(new T.PlaneGeometry(shelfWidth,2.15),backMat);
-    back.position.set(0,rowY(row)+.05,-.78); shelf.add(back);
-    const strip = new T.Mesh(new T.BoxGeometry(shelfWidth-.16,.014,.03),glowMat);
-    strip.position.set(0,rowY(row)-.9,.9); shelf.add(strip);
+    const board = new T.Mesh(new T.BoxGeometry(shelfWidth,.1,1.72),boardMat);
+    board.position.set(0,rowY(row)-.94,.08); shelf.add(board);
+    const strip = new T.Mesh(new T.BoxGeometry(shelfWidth-.2,.018,.035),glowMat);
+    strip.position.set(0,rowY(row)-.91,.955); shelf.add(strip);
   }
-  const fullHeight = Math.max(3,(rows-1)*yStep+3.1);
-  const middleY = rows ? (rowY(0)+rowY(rows-1))/2 : 0;
+  const topY = rowY(0)+1.12;
+  const bottomY = rowY(rows-1)-1.02;
+  const fullHeight = topY-bottomY;
+  const middleY = (topY+bottomY)/2;
+  const back = new T.Mesh(new T.PlaneGeometry(shelfWidth-.12,fullHeight-.12),backMat);
+  back.position.set(0,middleY,-.8); shelf.add(back);
   [-1,1].forEach(side => {
-    const post = new T.Mesh(new T.BoxGeometry(.065,fullHeight,.82),boardMat);
-    post.position.set(side*(shelfWidth/2-.04),middleY,-.12); shelf.add(post);
+    const post = new T.Mesh(new T.BoxGeometry(.12,fullHeight,1.78),frameMat);
+    post.position.set(side*(shelfWidth/2-.06),middleY,.06); shelf.add(post);
   });
+  const canopy = new T.Mesh(new T.BoxGeometry(shelfWidth,.12,1.78),frameMat);
+  canopy.position.set(0,topY,.06); shelf.add(canopy);
+  const base = new T.Mesh(new T.BoxGeometry(shelfWidth+.1,.18,1.86),frameMat);
+  base.position.set(0,bottomY,.08); shelf.add(base);
 
   const maxAniso = Math.min(8,renderer.capabilities.getMaxAnisotropy());
   function canvasTexture(canvas){
@@ -1779,21 +1838,37 @@ function initLibrary3D(data){
       ctx.fillStyle='rgba(232,209,158,.4)'; ctx.fillRect(34,y+9,W-68,1.5);
     });
     ctx.textAlign='center';
-    ctx.fillStyle='rgba(255,255,255,.6)'; ctx.font='26px Segoe UI, sans-serif';
+    ctx.fillStyle='rgba(255,255,255,.68)'; ctx.font='26px Segoe UI, sans-serif';
     ctx.fillText('S K I L L',W/2,140);
-    ctx.font='22px Segoe UI, sans-serif'; ctx.fillStyle='rgba(255,255,255,.45)';
+    ctx.font='22px Segoe UI, sans-serif'; ctx.fillStyle='rgba(255,255,255,.5)';
     ctx.fillText(String(index+1).padStart(3,'0'),W/2,H-108);
-    // 竖排书名：沿书脊方向，自动缩放保证完整可读
-    ctx.save(); ctx.translate(W/2,H/2); ctx.rotate(Math.PI/2);
-    let size=64; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
-    while (ctx.measureText(book.name).width>H-330 && size>30){
-      size-=2; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    // 逐字竖排：每个字母/汉字都保持正向，不再把整行书名横放后旋转。
+    const chars=[...book.name];
+    let columnsText=[chars];
+    if (chars.length>14){
+      const middle=Math.ceil(chars.length/2);
+      const breaks=[];
+      chars.forEach((ch,i)=>{ if ((ch==='-'||ch==='_') && i>4 && i<chars.length-5) breaks.push(i+1); });
+      const split=breaks.length?breaks.reduce((a,b)=>Math.abs(b-middle)<Math.abs(a-middle)?b:a):middle;
+      columnsText=[chars.slice(0,split),chars.slice(split)];
     }
-    ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillText(book.name,0,4);
-    const ink=ctx.createLinearGradient(0,-size/2,0,size/2);
-    ink.addColorStop(0,'#ffffff'); ink.addColorStop(.55,'#f2f7ff'); ink.addColorStop(1,'#c9d9ea');
-    ctx.fillStyle=ink; ctx.fillText(book.name,0,0);
-    ctx.restore();
+    const areaTop=192, areaBottom=H-220;
+    const maxChars=Math.max(...columnsText.map(part=>part.length));
+    const fontSize=Math.max(25,Math.min(58,Math.floor((areaBottom-areaTop)/maxChars*.94)));
+    const step=Math.min(fontSize*1.02,(areaBottom-areaTop)/maxChars);
+    ctx.font=`700 ${fontSize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
+    ctx.textBaseline='middle';
+    columnsText.forEach((part,columnIndex)=>{
+      const x=columnsText.length===1?W/2:columnIndex===0?W*.31:W*.69;
+      const startY=(areaTop+areaBottom-(part.length-1)*step)/2;
+      part.forEach((ch,i)=>{
+        const y=startY+i*step;
+        ctx.lineWidth=Math.max(2,fontSize*.07); ctx.strokeStyle='rgba(0,0,0,.52)';
+        ctx.strokeText(ch,x,y);
+        ctx.fillStyle='#f7fbff'; ctx.fillText(ch,x,y);
+      });
+    });
+    ctx.textBaseline='alphabetic';
     // 底部状态标记
     ctx.fillStyle=statusColorOf(book);
     ctx.beginPath(); ctx.arc(W/2,H-176,11,0,Math.PI*2); ctx.fill();
@@ -1810,7 +1885,7 @@ function initLibrary3D(data){
     ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=2; ctx.strokeRect(28,28,W-56,H-56);
     ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=1; ctx.strokeRect(38,38,W-76,H-76);
     ctx.fillStyle='rgba(255,255,255,.65)'; ctx.font='20px Segoe UI, sans-serif';
-    ctx.fillText('SKILL MANAGER · COLLECTION',56,96);
+    ctx.fillText('SKILLS MANAGER · COLLECTION',56,96);
     ctx.fillStyle=statusColorOf(book); ctx.fillRect(56,124,72,5);
     ctx.fillStyle='#f7fbff';
     const words=book.name.split(/[-_\s]+/).filter(Boolean);
@@ -1852,7 +1927,7 @@ function initLibrary3D(data){
     ctx.strokeStyle='rgba(90,100,115,.25)'; ctx.lineWidth=1;
     ctx.beginPath(); ctx.moveTo(46,H-92); ctx.lineTo(W-46,H-92); ctx.stroke();
     ctx.fillStyle='rgba(90,100,115,.55)'; ctx.font='18px Segoe UI, sans-serif';
-    ctx.fillText('SKILL MANAGER · SPATIAL LIBRARY',46,H-58);
+    ctx.fillText('SKILLS MANAGER · SPATIAL LIBRARY',46,H-58);
   }
   function innerTexture(book){
     const W=512,H=768;
@@ -1893,7 +1968,7 @@ function initLibrary3D(data){
     const color=BOOK_COLORS[Math.abs(hash)%BOOK_COLORS.length];
     const row=Math.floor(index/columns), col=index%columns;
     const inRow=Math.min(columns,data.length-row*columns);
-    const t=.19+(index%4)*.032, h=1.58+(index%5)*.075, d=1.04+(index%3)*.055;
+    const t=.22+(index%4)*.018, h=1.58+(index%5)*.075, d=1.04+(index%3)*.055;
     const r=t*.5;
     const group=new T.Group();
     const cloth={metalness:.06,roughness:.52,clearcoat:.32,clearcoatRoughness:.42,bumpMap:grainTex,bumpScale:.0035};
@@ -1924,7 +1999,7 @@ function initLibrary3D(data){
       band.scale.x=t*.82; band.position.set(0,s*(h/2-.035),d/2-r*.35); group.add(band);
     });
     group.position.set((col-(inRow-1)/2)*xStep,rowY(row)-.88+h/2,.02+(index%3)*.02);
-    const baseRotY=(index%5-2)*.014, baseRotZ=(index%7-3)*.004;
+    const baseRotY=0, baseRotZ=0;
     group.rotation.set(0,baseRotY,baseRotZ);
     group.userData={data:book,index,frontPivot,spineMat,baseRotY,baseRotZ,baseParent:shelf,basePosition:group.position.clone(),baseQuaternion:group.quaternion.clone(),baseScale:group.scale.clone()};
     // 隐形热区：填满整个书位，点在书的空隙上也能命中
@@ -1940,8 +2015,7 @@ function initLibrary3D(data){
   const progress=$('#library-progress'), progressFill=$('#library-progress-fill'), indexLabel=$('#library-index');
   let selected=null, stage='', coverTarget=0, detailTimer=null, raf=0, disposed=false;
   let down=null, dragged=false;
-  let hoverX=0, hoverActive=false, hoverStrength=0, hoveredBook=null;
-  const hoverPlane=new T.Plane(new T.Vector3(0,0,1),-.6), hoverPoint=new T.Vector3();
+  let hoveredBook=null;
   const targetPosition=new T.Vector3(), targetScale=new T.Vector3(), targetQuaternion=new T.Quaternion();
 
   function fit(){
@@ -1949,7 +2023,7 @@ function initLibrary3D(data){
     const w=host.clientWidth,h=host.clientHeight;
     camera.aspect=w/h;
     const fitW=shelfWidth/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect)*1.08;
-    const fitH=((visibleRows-1)*yStep+2.75)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
+    const fitH=Math.min(fullHeight+.35,(visibleRows-1)*yStep+3.25)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
     camera.position.set(0,.1,Math.max(7.5,fitW,fitH)); camera.lookAt(0,0,0); camera.updateProjectionMatrix();
     renderer.setSize(w,h,false);
   }
@@ -1966,7 +2040,7 @@ function initLibrary3D(data){
   function pointerDown(event){
     if (event.button!==0) return;
     down={x:event.clientX,y:event.clientY,rx:targetRotX,ry:targetRotY}; dragged=false;
-    hoverActive=false; hoveredBook=null;
+    hoveredBook=null;
     host.classList.add('dragging'); renderer.domElement.setPointerCapture(event.pointerId); hideHover();
   }
   function pointerMove(event){
@@ -1981,14 +2055,6 @@ function initLibrary3D(data){
     }
     const book=hit(event);
     hoveredBook=book;
-    // 把指针投射到书脊所在的平面，驱动「浪花」波浪中心
-    const rect0=renderer.domElement.getBoundingClientRect();
-    pointer.set(((event.clientX-rect0.left)/rect0.width)*2-1,-((event.clientY-rect0.top)/rect0.height)*2+1);
-    raycaster.setFromCamera(pointer,camera);
-    if (raycaster.ray.intersectPlane(hoverPlane,hoverPoint)){
-      const local=shelf.worldToLocal(hoverPoint.clone());
-      hoverX=local.x; hoverActive=true;
-    } else hoverActive=false;
     renderer.domElement.style.cursor=book?'pointer':'grab';
     if (book){
       const rect=host.getBoundingClientRect();
@@ -2012,7 +2078,7 @@ function initLibrary3D(data){
   renderer.domElement.addEventListener('pointermove',pointerMove);
   renderer.domElement.addEventListener('pointerup',pointerUp);
   renderer.domElement.addEventListener('pointercancel',pointerUp);
-  renderer.domElement.addEventListener('pointerleave',()=>{if(!down)hideHover(); hoverActive=false; hoveredBook=null;});
+  renderer.domElement.addEventListener('pointerleave',()=>{if(!down)hideHover(); hoveredBook=null;});
   host.addEventListener('wheel',wheel,{passive:false});
 
   function renderDetail(book){
@@ -2021,7 +2087,7 @@ function initLibrary3D(data){
     const text=!book.inC?'中心库源目录已丢失':book.broken?`${book.broken} 个挂载已失效`:book.copy?`${book.copy} 个实体副本待整理`:'所有挂载均正常连接中心库';
     const n=book.name, ms=book.ms;
     overlay.innerHTML=`<div class="open-book" id="library-detail" style="${bookTheme(n)};--status:${statusColor}">
-      <div class="detail-cover"><span class="eyebrow">SKILL MANAGER · COLLECTION</span><h3>${esc(n)}</h3><span class="vol">SPATIAL LIBRARY EDITION</span></div>
+      <div class="detail-cover"><span class="eyebrow">SKILLS MANAGER · COLLECTION</span><h3>${esc(n)}</h3><span class="vol">SPATIAL LIBRARY EDITION</span></div>
       <div class="detail-page"><div style="display:flex;align-items:center"><span class="label">Skill 藏书详情</span><span style="flex:1"></span>
         <button class="sm ghost" onclick="closeLibraryBook()">合上书本 ×</button></div>
         <div class="desc">${esc(book.description || '这本 Skill 还没有填写说明。')}</div>
@@ -2065,7 +2131,7 @@ function initLibrary3D(data){
   }
   function reset(){
     closeSelected(true); scrollTarget=0; shelf.position.y=0;
-    targetRotX=-.06; targetRotY=-.12;
+    targetRotX=-.025; targetRotY=-.045;
   }
 
   function animate(){
@@ -2076,21 +2142,18 @@ function initLibrary3D(data){
     world.rotation.y+=(targetRotY-world.rotation.y)*.075;
     shelf.position.y+=(scrollTarget-shelf.position.y)*.085;
     stars.rotation.y=time*.004;
-    // 鼠标横向划过：书本像浪花一样依次倾倒、抽出，再回弹
-    hoverStrength+=(((hoverActive&&!selected)?1:0)-hoverStrength)*.07;
+    // 悬停只让当前书沿书脊方向向前弹出，始终保持直立，不再倾斜或漂动。
     for (const g of bookGroups){
       if (g===selected) continue;
-      const ud=g.userData, bx=ud.basePosition.x, dx=bx-hoverX;
-      const infl=hoverStrength*Math.exp(-(dx*dx)/1.45);
-      const wave=Math.sin(time*6.5-bx*2.1);
-      const isHover=g===hoveredBook;
-      const pull=infl*(.3+.06*wave)+(isHover?.18:0);
-      g.position.z+=(ud.basePosition.z+pull-g.position.z)*.14;
-      g.position.y+=(ud.basePosition.y+infl*.04-g.position.y)*.14;
-      g.rotation.z+=(ud.baseRotZ-infl*(.3+.1*wave)-g.rotation.z)*.12;
-      g.rotation.y+=(ud.baseRotY+infl*.22-g.rotation.y)*.12;
-      const glow=isHover?.5:infl*.16;
-      ud.spineMat.emissiveIntensity+=(glow-ud.spineMat.emissiveIntensity)*.12;
+      const ud=g.userData;
+      const isHover=g===hoveredBook && !selected;
+      const pull=isHover?.36:0;
+      g.position.z+=(ud.basePosition.z+pull-g.position.z)*.2;
+      g.position.y+=(ud.basePosition.y-g.position.y)*.18;
+      g.rotation.z+=(ud.baseRotZ-g.rotation.z)*.18;
+      g.rotation.y+=(ud.baseRotY-g.rotation.y)*.18;
+      const glow=isHover?.34:0;
+      ud.spineMat.emissiveIntensity+=(glow-ud.spineMat.emissiveIntensity)*.16;
     }
     if (selected){
       const book=selected;
@@ -2727,7 +2790,7 @@ function askFix(fix, title){
       <code style="color:var(--ink2);margin-left:6px">${esc(JSON.stringify(fix.payload))}</code></div>`,
     [{label:'取消', cls:'ghost', fn:closeModal},
      {label: purge ? '确认清除' : '确认执行', cls: purge ? 'danger' : 'primary',
-      fn:()=>{closeModal();runAction(fix.action, fix.payload);}}]);
+      fn:(event)=>executeFix(fix, names[fix.action] || fix.action, event.currentTarget)}]);
 }
 
 let mcpSyncServer = null;
