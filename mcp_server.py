@@ -156,6 +156,29 @@ TOOLS = [
        "notes": {"type": "string", "description": "备注，可选"}},
       ["name"]),
 
+    T("detect_conflicts",
+      "轻量冲突检测，只报有明确依据的三类：多个技能同时声称自己负责调度 Worker、"
+      "技能正文明确写了不要启用另一个技能、project-only 技能被全局挂载。"
+      "不做自然语言语义矛盾判断（那类判断没有可靠依据）。"),
+
+    T("backfill_metadata",
+      "批量补全技能元数据，只写能验证的字段（版本、许可证、上游来源、内容哈希）。"
+      "来源：SKILL.md frontmatter、技能目录内的安装记录文件、安装记录库（只读）。"
+      "查不到的保持 unknown，不编造；已有值不覆盖。默认 dry_run=true 只预览。",
+      {"dry_run": {"type": "boolean", "description": "只预览不写入，默认 true"}}),
+
+    T("metadata_coverage",
+      "统计元数据覆盖度：版本、许可证、上游来源、标签、依赖、分类各有多少技能已知。"
+      "用来判断哪些信息还是空白。"),
+
+    T("verify_project_effect",
+      "验证项目技能配置是否真的限制了 agent 的技能范围。"
+      "会明确区分「逻辑技能集合」和「实际生效的项目级加载」—— "
+      "profile 目前只是逻辑集合，不改动任何 agent 的 skills 目录。",
+      {"project": {"type": "string", "description": "项目 id"},
+       "agent": {"type": "string", "description": "只看某个 agent，可选"}},
+      ["project"]),
+
     # ---------- 项目技能配置 ----------
     T("list_projects",
       "列出所有项目技能配置（Project Skill Profile）及各自启用、缺失的技能。"
@@ -202,6 +225,24 @@ TOOLS = [
       {"path": {"type": "string", "description": "项目目录的绝对路径"},
        "limit": {"type": "integer", "description": "返回条数，默认 15"}},
       ["path"]),
+
+    # ---------- catalog.json 备份与回滚 ----------
+    T("list_catalog_backups",
+      "列出 catalog.json 的历史备份快照（含 revision、时间、sha256、大小）。"
+      "逻辑元数据（分类/标签/项目配置）被改坏时，用它可以找回之前的版本。",
+      {"limit": {"type": "integer", "description": "返回最近几条，默认 20"}}),
+
+    T("verify_catalog_backup",
+      "校验某个 catalog.json 备份快照：重算 sha256 并与记录比对，确认文件没被改动。",
+      {"id": {"type": "string", "description": "备份快照 id，来自 list_catalog_backups"}},
+      ["id"]),
+
+    T("rollback_catalog",
+      "【破坏性】把 catalog.json 回滚到某个已校验的备份快照。"
+      "回滚前会自动把当前版本再存一份快照，校验不通过则拒绝回滚。",
+      {"id": {"type": "string", "description": "要回滚到的备份快照 id"},
+       "verify": {"type": "boolean", "description": "是否先校验 sha256，默认 true"}},
+      ["id"]),
 
     T("agent_skills",
       "查看某个 agent 具体挂了哪些 skill。默认分页（每页 30），"
@@ -256,8 +297,11 @@ TOOLS = [
                    "description": "要启用的 agent id 列表"}}, ["enabled"]),
 
     T("git_backup",
-      "把中心库的改动提交并推送到 GitHub。用户说『备份一下』『推到 github』时用。",
-      {"message": {"type": "string", "description": "提交说明，可选"}}),
+      "把中心库的改动提交并推送到 GitHub。只有在用户明确说『推到 github』『备份并推送』时才调用，"
+      "并且必须传 confirm=true —— 推送远程需要用户明确确认。",
+      {"message": {"type": "string", "description": "提交说明，可选"},
+       "confirm": {"type": "boolean", "description": "必须为 true，表示用户已明确确认要推送到远程仓库"}},
+      ["confirm"]),
 
     T("git_status",
       "查看备份状态：绑定的仓库、分支、最后一次提交、有没有未提交的改动。"),
@@ -396,9 +440,15 @@ _TOOL_ANN = {
     "get_project_profile":     (True, False, True, False),
     "export_project_profile":  (True, False, True, False),
     "recommend_skills_for_project": (True, False, True, False),
+    "list_catalog_backups":    (True, False, True, False),
+    "verify_catalog_backup":   (True, False, True, False),
+    "detect_conflicts":        (True, False, True, False),
+    "metadata_coverage":       (True, False, True, False),
+    "verify_project_effect":   (True, False, True, False),
 
     # ---- 元数据写入：只改 D:\devtool-hub\catalog.json，不动技能文件 ----
     "set_skill_metadata":      (False, False, True, False),
+    "backfill_metadata":       (False, False, False, False),
     "set_project_profile":     (False, False, True, False),
     "import_project_profile":  (False, False, False, False),
 
@@ -425,6 +475,7 @@ _TOOL_ANN = {
     "agent_cleanup":       (False, True,  True,  False),
     "git_ignore_broken":   (False, True,  True,  False),
     "remove_project_profile": (False, True, True, False),
+    "rollback_catalog":    (False, True,  True,  False),
 
     # ---- 涉及网络：会跟 GitHub 通信 ----
     "git_backup":          (False, False, False, True),
@@ -443,6 +494,18 @@ for _t in TOOLS:
             "idempotentHint": _idem,
             "openWorldHint": _ow,
         }
+
+# 会改动磁盘/配置的工具：跨进程串行加锁；成功后只对本次改动路径做自动本地提交。
+# 默认不推送远程 —— 推送只在 hub.auto_push_enabled() 为真（用户显式授权）时发生。
+# git_* 工具自己管理仓库状态，不参与这里的自动提交。
+MCP_WRITE_TOOLS = frozenset({
+    "import_skill", "distribute_skills", "link_agent_skills", "adopt_agent_skills",
+    "purge_broken_links", "set_agents", "link_skill", "unlink_skill", "mount_skill",
+    "adopt_skill", "remove_skill", "set_agent_skills", "mcp_sync", "mcp_remove",
+    "agent_add", "agent_remove", "agents_reset", "agent_cleanup",
+    "set_skill_metadata", "set_project_profile", "remove_project_profile",
+    "import_project_profile", "rollback_catalog", "backfill_metadata",
+})
 
 
 
@@ -576,9 +639,14 @@ def do_set_agents(a):
 
 
 def do_git_backup(a):
+    # 推送远程需要用户明确授权：未传 confirm=true 时拒绝，不做任何提交或推送。
+    if a.get("confirm") is not True:
+        return {"ok": False,
+                "error": "推送远程需要用户明确确认。先向用户确认，再用 confirm=true 重试。"}
     c_ok, c_msg = hub.act_git_commit({"message": a.get("message") or ""})
     p_ok, p_msg = hub.act_git_push({})
-    return {"提交": {"ok": c_ok, "msg": c_msg}, "推送": {"ok": p_ok, "msg": p_msg}}
+    return {"ok": bool(c_ok and p_ok),
+            "提交": {"ok": c_ok, "msg": c_msg}, "推送": {"ok": p_ok, "msg": p_msg}}
 
 
 def do_git_status(_):
@@ -839,6 +907,50 @@ def do_recommend(a):
     return r
 
 
+# ---------------- catalog.json 备份与回滚 ----------------
+
+def do_catalog_backups(a):
+    return catalog.list_catalog_backups(limit=_clamp(a.get("limit"), 20, 1, 200))
+
+
+def do_catalog_verify(a):
+    r = catalog.verify_catalog_backup(a["id"])
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_catalog_rollback(a):
+    r = catalog.rollback_catalog(a["id"], verify=bool(a.get("verify", True)))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+# ---------------- P1：冲突检测 / 元数据补全 / profile 生效验证 ----------------
+
+def do_conflicts(_):
+    return catalog.detect_conflicts()
+
+
+def do_backfill(a):
+    r = catalog.backfill_metadata(dry_run=bool(a.get("dry_run", True)))
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_coverage(_):
+    return catalog.metadata_coverage()
+
+
+def do_verify_effect(a):
+    r = catalog.verify_project_effect(a["project"], agent=a.get("agent") or "")
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
 HANDLERS = {
     "hub_overview": do_overview, "list_agents": do_agents, "list_skills": do_skills,
     "agent_skills": do_agent_skills, "diagnose": do_diagnose, "scan_path": do_scan,
@@ -855,11 +967,19 @@ HANDLERS = {
     "validate_skill": do_validate, "detect_duplicates": do_dupes,
     "check_dependencies": do_deps, "check_compatibility": do_compat,
     "set_skill_metadata": do_set_meta,
+    "detect_conflicts": do_conflicts,
+    "backfill_metadata": do_backfill,
+    "metadata_coverage": do_coverage,
+    "verify_project_effect": do_verify_effect,
     # 项目技能配置
     "list_projects": do_projects, "get_project_profile": do_project_get,
     "set_project_profile": do_project_set, "remove_project_profile": do_project_remove,
     "export_project_profile": do_project_export, "import_project_profile": do_project_import,
     "recommend_skills_for_project": do_recommend,
+    # catalog 备份与回滚
+    "list_catalog_backups": do_catalog_backups,
+    "verify_catalog_backup": do_catalog_verify,
+    "rollback_catalog": do_catalog_rollback,
     # 单项精细操作
     "link_skill": do_link_skill, "unlink_skill": do_unlink_skill,
     "mount_skill": do_mount_skill, "adopt_skill": do_adopt_skill,
@@ -907,13 +1027,21 @@ def handle(msg):
             return {"jsonrpc": "2.0", "id": mid,
                     "error": {"code": -32601, "message": f"未知工具: {name}"}}
         try:
-            data = fn(args)
-            # 写操作成功后自动提交（后台推送）
-            if isinstance(data, dict) and data.get("ok") and name in hub.WRITE_ACTIONS:
-                try:
-                    hub.auto_backup(str(data.get("msg", ""))[:60])
-                except Exception:
-                    pass
+            # 写操作跨进程串行：多个 MCP 进程同时改中心库时避免读-改-写丢更新。
+            # 只读工具不加锁，也不做任何自动备份 / git 操作。
+            is_write = name in MCP_WRITE_TOOLS
+            if is_write:
+                with hub.file_lock("hub-write"):
+                    before = hub._git_dirty_paths()
+                    data = fn(args)
+                    if isinstance(data, dict) and data.get("ok"):
+                        changed = sorted(hub._git_dirty_paths() - before)
+                        try:
+                            hub.auto_backup(str(data.get("msg", ""))[:60], paths=changed)
+                        except Exception:
+                            pass
+            else:
+                data = fn(args)
             text = json.dumps(data, ensure_ascii=False, indent=2)
             return {"jsonrpc": "2.0", "id": mid, "result": {
                 "content": [{"type": "text", "text": text}],
