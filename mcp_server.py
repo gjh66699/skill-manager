@@ -9,7 +9,7 @@ Skills Manager MCP Server（零依赖，直接实现 MCP stdio 协议）
 配置示例（加到 agent 的 mcp 配置里）：
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "command": "python",
       "args": ["<本目录>/mcp_server.py"]
     }
@@ -35,11 +35,11 @@ import catalog  # noqa: E402
 # 工具 annotations 是 2025-06-18 引入的，声明旧版本会让客户端忽略它们
 PROTOCOL = "2025-06-18"
 SUPPORTED_PROTOCOLS = ("2025-06-18", "2024-11-05")
-SERVER_INFO = {"name": "skill-manager", "version": "1.1.0"}
+SERVER_INFO = {"name": "skills-manager", "version": "1.1.0"}
 
 
 def log(msg):
-    sys.stderr.write(f"[skill-manager-mcp] {msg}\n")
+    sys.stderr.write(f"[skills-manager-mcp] {msg}\n")
     sys.stderr.flush()
 
 

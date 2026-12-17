@@ -64,7 +64,7 @@ class TestReadonlyAdapterScope(unittest.TestCase):
         names = {t["name"] for t in fake.TOOLS}
         self.assertEqual(names, EXPECTED_ALLOW)
         self.assertEqual(set(fake.HANDLERS), EXPECTED_ALLOW)
-        self.assertEqual(fake.SERVER_INFO["name"], "skill-manager-readonly")
+        self.assertEqual(fake.SERVER_INFO["name"], "skills-manager-readonly")
 
 
 class TestReadonlyAdapterE2E(unittest.TestCase):

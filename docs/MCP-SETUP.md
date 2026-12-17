@@ -3,7 +3,7 @@
 给市面上各类 AI agent 配置 MCP server 时，**文件位置、语法、字段名全都不一样**。
 这份文档按「格式族」归类，给你可以直接照抄的写法。
 
-> 本文以配置 `skill-manager` 为例，换别的 server 只改名字和命令。
+> 本文以配置 `skills-manager` 为例，换别的 server 只改名字和命令。
 
 ## 先确认两个值
 
@@ -14,7 +14,7 @@ which python     # macOS / Linux
 # mcp_server.py 的绝对路径 = 本仓库克隆位置
 ```
 
-下文用 `C:\Python313\python.exe` 和 `D:\skill-manager\mcp_server.py` 占位，**换成你自己的**。
+下文用 `C:\Python313\python.exe` 和 `D:\skills-manager\mcp_server.py` 占位，**换成你自己的**。
 
 ---
 
@@ -25,10 +25,10 @@ which python     # macOS / Linux
 ```json
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "type": "stdio",
       "command": "C:\\Python313\\python.exe",
-      "args": ["D:\\skill-manager\\mcp_server.py"]
+      "args": ["D:\\skills-manager\\mcp_server.py"]
     }
   }
 }
@@ -71,10 +71,10 @@ which python     # macOS / Linux
   "model": "claude-sonnet-4",
   "providers": { "...": "..." },
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "type": "stdio",
       "command": "C:\\Python313\\python.exe",
-      "args": ["D:\\skill-manager\\mcp_server.py"]
+      "args": ["D:\\skills-manager\\mcp_server.py"]
     }
   },
   "security": { "...": "..." }
@@ -100,10 +100,10 @@ Zed 的写法：
 ```json
 {
   "context_servers": {
-    "skill-manager": {
+    "skills-manager": {
       "command": {
         "path": "C:\\Python313\\python.exe",
-        "args": ["D:\\skill-manager\\mcp_server.py"]
+        "args": ["D:\\skills-manager\\mcp_server.py"]
       }
     }
   }
@@ -124,9 +124,9 @@ Zed 的写法：
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "skill-manager": {
+    "skills-manager": {
       "type": "local",                        // local = 本地进程，remote = 远程
-      "command": ["C:\\Python313\\python.exe", "D:\\skill-manager\\mcp_server.py"],
+      "command": ["C:\\Python313\\python.exe", "D:\\skills-manager\\mcp_server.py"],
       "environment": { "KEY": "value" },      // 注意不是 env
       "enabled": true
     }
@@ -155,9 +155,9 @@ Zed 的写法：
 文件：`~/.codex/config.toml`
 
 ```toml
-[mcp_servers.skill-manager]
+[mcp_servers.skills-manager]
 command = 'C:\Python313\python.exe'
-args = ['D:\skill-manager\mcp_server.py']
+args = ['D:\skills-manager\mcp_server.py']
 ```
 
 要点：
@@ -168,7 +168,7 @@ args = ['D:\skill-manager\mcp_server.py']
   - 要写具体值，用子表：
 
 ```toml
-[mcp_servers.skill-manager.env]
+[mcp_servers.skills-manager.env]
 MY_TOKEN = "abc123"
 ```
 
@@ -192,11 +192,11 @@ python -c "import tomllib;tomllib.load(open(r'C:\Users\你\.codex\config.toml','
 
 ```yaml
 extensions:
-  skill-manager:
+  skills-manager:
     type: stdio
     cmd: C:\Python313\python.exe
     args:
-      - D:\skill-manager\mcp_server.py
+      - D:\skills-manager\mcp_server.py
     enabled: true
 ```
 
@@ -217,26 +217,26 @@ extensions:
 ```json
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "type": "stdio",
       "command": "C:\\Python313\\python.exe",
-      "args": ["D:\\skill-manager\\mcp_server.py"]
+      "args": ["D:\\skills-manager\\mcp_server.py"]
     }
   }
 }
 ```
 
-也可以用命令：`claude mcp add skill-manager -- python D:\skill-manager\mcp_server.py`
+也可以用命令：`claude mcp add skills-manager -- python D:\skills-manager\mcp_server.py`
 
 ### Copilot
 
 ```json
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "type": "local",
       "command": "C:\\Python313\\python.exe",
-      "args": ["D:\\skill-manager\\mcp_server.py"],
+      "args": ["D:\\skills-manager\\mcp_server.py"],
       "tools": ["*"]
     }
   }
@@ -281,7 +281,7 @@ extensions:
 
 ---
 
-# skill-manager 怎么处理这些差异
+# skills-manager 怎么处理这些差异
 
 **不需要你手工登记。** 探测逻辑按**内容**识别，不依赖文件名：
 

@@ -16,7 +16,7 @@ PYW = Path(r"C:\Users\gjh66\.workbuddy\binaries\python\envs\default\Scripts\pyth
 LAUNCH = HUB / "launch.py"
 ICO = HUB / "icons" / "app.ico"
 LNK = (Path.home() / "AppData" / "Roaming" / "Microsoft" / "Windows"
-       / "Start Menu" / "Programs" / "Startup" / "Skill Manager.lnk")
+       / "Start Menu" / "Programs" / "Startup" / "Skills Manager.lnk")
 
 
 def enable():

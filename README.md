@@ -107,9 +107,9 @@ python hub.py --port 8899 --central "D:\my-skills"
 ```json
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "command": "python",
-      "args": ["<skill-manager-dir>/mcp_server.py"]
+      "args": ["<skills-manager-dir>/mcp_server.py"]
     }
   }
 }
@@ -168,9 +168,9 @@ silently opening a write path.
 ```json
 {
   "mcpServers": {
-    "skill-manager-readonly": {
+    "skills-manager-readonly": {
       "command": "python",
-      "args": ["<skill-manager-dir>/mcp_readonly.py"]
+      "args": ["<skills-manager-dir>/mcp_readonly.py"]
     }
   }
 }
@@ -346,9 +346,9 @@ python hub.py --port 8899 --central "D:\my-skills"
 ```json
 {
   "mcpServers": {
-    "skill-manager": {
+    "skills-manager": {
       "command": "python",
-      "args": ["<skill-manager目录>/mcp_server.py"]
+      "args": ["<skills-manager目录>/mcp_server.py"]
     }
   }
 }
@@ -364,9 +364,9 @@ python hub.py --port 8899 --central "D:\my-skills"
 ```json
 {
   "mcpServers": {
-    "skill-manager-readonly": {
+    "skills-manager-readonly": {
       "command": "python",
-      "args": ["<skill-manager目录>/mcp_readonly.py"]
+      "args": ["<skills-manager目录>/mcp_readonly.py"]
     }
   }
 }

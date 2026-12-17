@@ -23,7 +23,7 @@ Skills Manager 只读 MCP 适配器（渐进式加载 + 只读治理查询）
 配置示例：
 {
   "mcpServers": {
-    "skill-manager-readonly": {
+    "skills-manager-readonly": {
       "command": "python",
       "args": ["D:/devtool-hub/mcp_readonly.py"]
     }
@@ -86,7 +86,7 @@ def configure(upstream):
 
     upstream.TOOLS = tools
     upstream.HANDLERS = {k: upstream.HANDLERS[k] for k in ALLOW}
-    upstream.SERVER_INFO = {"name": "skill-manager-readonly", "version": ADAPTER_VERSION}
+    upstream.SERVER_INFO = {"name": "skills-manager-readonly", "version": ADAPTER_VERSION}
 
 
 def main():
