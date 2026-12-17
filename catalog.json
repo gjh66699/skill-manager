@@ -2,7 +2,7 @@
   "projects": {
     "saot": {
       "name": "SAOT 单目足球视觉研究",
-      "notes": "科研项目：编排 + 软件工程 + 科学研究 + 计算机视觉 + 标定/重建 + 数学几何。",
+      "notes": "Agent-driven Monocular SAOT（开放式 Agent 研究架构）：本 Profile 是按需发现与推荐技能的资源集合，不是能力白名单，不限制核心 Agent 的自主研究、算法选择、工具创造与技术决策。Orca 为唯一编排；涵盖科研、计算机视觉、标定/重建、数学几何、PyTorch 与 Three.js。",
       "path": "E:/AgentWorkspace/SAOT",
       "recommend": [
         "gsap-core"
@@ -43,7 +43,7 @@
     },
     "web-app": {
       "name": "普通 Web 项目",
-      "notes": "编排 + 软件工程 + React/TS + 前端测试 + API 开发。",
+      "notes": "通用 Web 项目：本 Profile 是按需发现与推荐技能的资源集合，不是能力白名单，不限制 Agent 的自主技术决策。Orca 编排 + 软件工程 + React/TS + 前端 + Three.js。",
       "path": "E:/AgentWorkspace/WebApp",
       "skills": [
         "agent-context-protocol",
@@ -64,7 +64,7 @@
       ]
     }
   },
-  "revision": 67,
+  "revision": 72,
   "skills": {
     "agent-browser__skillhub": {
       "categories": [
@@ -108,7 +108,18 @@
       "version_source": "metadata"
     },
     "agent-e-storage": {
-      "content_hash": "159dfd78180703f597355be69252a0c85f1739669588e403a43817588d054525"
+      "categories": [
+        "project-specific"
+      ],
+      "categories_auto": false,
+      "content_hash": "159dfd78180703f597355be69252a0c85f1739669588e403a43817588d054525",
+      "tags": [
+        "Windows",
+        "path-policy",
+        "workspace",
+        "工作区",
+        "路径规范"
+      ]
     },
     "agent-reach": {
       "categories": [
@@ -116,6 +127,11 @@
       ],
       "categories_auto": false,
       "content_hash": "83cd148b5378c4dfb5b79156a8d998f0c3e55140d85e4e3c4f6c0708aa751fb9",
+      "upstream": {
+        "ref": "https://github.com/Panniantong/Agent-Reach",
+        "type": "git"
+      },
+      "upstream_source": "metadata",
       "version": "1.6.1",
       "version_source": "metadata"
     },
@@ -241,10 +257,6 @@
       ],
       "categories_auto": false,
       "content_hash": "2b89685467fb9585ee38ae99012fdd5233a90482561187e31dc5df12991c66f8",
-      "upstream": {
-        "ref": "marketplace",
-        "type": "marketplace"
-      },
       "version": "1.0.10",
       "version_source": "frontmatter"
     },
@@ -360,10 +372,6 @@
         "电脑代操作",
         "RPA"
       ],
-      "upstream": {
-        "ref": "marketplace",
-        "type": "marketplace"
-      },
       "version": "1.4.5",
       "version_source": "frontmatter"
     },
@@ -444,10 +452,6 @@
       ],
       "categories_auto": false,
       "content_hash": "c329d31a24ffd88daf1e9d01e01d6c81d1b9be7a03ad865fd3580a8e4ae83a46",
-      "upstream": {
-        "ref": "marketplace",
-        "type": "marketplace"
-      },
       "version": "1.0.0",
       "version_source": "frontmatter"
     },
@@ -912,10 +916,6 @@
       ],
       "categories_auto": false,
       "content_hash": "32c6114a08cbe4074a03d73bd65ff4ddc876a386266a45f7f527c970dae95bf5",
-      "upstream": {
-        "ref": "marketplace",
-        "type": "marketplace"
-      },
       "version": "1.1.0",
       "version_source": "frontmatter"
     },
@@ -1029,10 +1029,6 @@
       ],
       "categories_auto": false,
       "content_hash": "e5a9181b02706d8e78381405461125c9a4c99d5985877899a0dfda44876deef7",
-      "upstream": {
-        "ref": "skillhub",
-        "type": "skillhub"
-      },
       "version": "1.0.1",
       "version_source": "sidecar"
     },
@@ -1191,6 +1187,11 @@
       "content_hash": "c0972b3edfde21bbb41b172faba976b191f7d4278d38da1251c360c0976e99c2",
       "license": "MIT",
       "license_source": "metadata",
+      "upstream": {
+        "ref": "https://github.com/hugohe3/ppt-master",
+        "type": "git"
+      },
+      "upstream_source": "metadata",
       "version": "6.7.3",
       "version_source": "metadata"
     },
@@ -1488,10 +1489,6 @@
       ],
       "categories_auto": false,
       "content_hash": "5a890039ee2915a1dd05a74ba4940a0ee750577b291e9a49f0baf9c088dae118",
-      "upstream": {
-        "ref": "skillhub",
-        "type": "skillhub"
-      },
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
@@ -2210,6 +2207,6 @@
       "version_source": "frontmatter"
     }
   },
-  "updated": "2026-12-17 21:30:04",
+  "updated": "2026-12-17 21:51:47",
   "version": 1
 }

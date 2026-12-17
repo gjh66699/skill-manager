@@ -14,7 +14,7 @@
 | 核心归档 | `backup/skills-install-20261217/`（manifest + 安装前 catalog 快照 + 回滚脚本） |
 | 全局通用技能 | 25 个，挂载到 15 个逐个挂载型启用 Agent（共 375 个链接） |
 | 项目专用技能 | 25 个，不做全局挂载，只写入项目 Profile（SAOT / Web） |
-| 整目录链接 Agent | 9 个（Antigravity 等），自动看到全部 116 个；项目专用技能无法在这类 Agent 上物理隔离 |
+| 整目录链接 Agent | 9 个（Antigravity 等），自动看到全部 116 个；项目专用技能在其中同样可见（Profile 是发现/推荐资源集合，不是能力白名单，不做物理隔离要求） |
 | 重复检测 | **0**（精确/相似/同上游均为 0） |
 | 冲突检测 | 新增编排冲突 **0**；既有互斥 1 条；项目专用可见性（scope）问题 26 条（原因见第七章） |
 | 安全审查 | 无提示注入、无恶意指令；88 处规则命中逐条人工复核，全部为安全文档的正常内容 |
@@ -332,12 +332,12 @@
 
 ## 九、尚未解决的问题与限制
 
-1. **Project Profile 仍为 logical-only**：实测 `verify_project_effect(saot)` 结果为 `mechanism=logical-only`；逐个挂载型 Agent 上项目专用技能不挂载（挂载层可隔离），但整目录链接的 9 个 Agent 会看到全部技能，无法按 Profile 排除。`enforced_on` 仅含未启用的空目录 Agent `jianying`，不等于生效。
-2. **9 个整目录链接 Agent 见得到项目专用技能**：除非改为逐个 junction（会改变这些框架的挂载方式，本轮未擅自改动）。
+1. **Project Profile 的定位（2026-12-17 晚已明确）**：它是按需发现与推荐技能的资源集合，不是 Agent 能力白名单——不限制 Agent 可访问的技能范围，不要求物理隔离。`verify_project_effect` 仅如实报告可见范围与 Profile 的差异（`positioning=discovery-and-recommendation-resource-set`、`mechanism=logical-only`），不构成强制要求。
+2. **9 个整目录链接 Agent 可见全部 116 个技能**（antigravity、claude、cursor、gemini、junie、qoderwork、qoderworkcn、qwen、trae-cn）；15 个逐个挂载型启用 Agent 可见全局 25 个 + 原有技能，项目专用 25 个未挂载。这是各环境的挂载现状，不是缺陷。
 3. **上游版本信息缺失**：多数上游 SKILL.md 不写 `version`，新技能只记录到上游 commit；version 字段保持 unknown。
 4. **冲突检测的边界**：只做有明确依据的识别（指令互斥、编排竞争、scope 可见性），不声称检测任意语义冲突。
-5. **`agent-e-storage` 仍无分类**（旧库既有项，不在本轮 50 个范围）；`find-skills` 目录在 21:26 被其他任务改动，本轮未触碰。
-6. **中心库 Git 有未提交改动**（含其他任务遗留）——按授权约束未提交、未推送；新安装的 50 个目录目前是未跟踪状态。
+5. **`agent-e-storage` 的分类已在管理端收尾补上**（`project-specific` + 5 个标签）；`find-skills` 目录在 21:26 被其他任务改动，本轮未触碰。
+6. **中心库 Git 未提交未推送**：工作区包含本项目的改动（50 个新技能目录 + `agent-context-protocol` 的未提交改动），另有外部任务于 21:51 修改的 `orca-team-local/SKILL.md`、`saot-research-preflight/SKILL.md`（非本轮，未触碰、未纳入归档）；按授权约束未提交、未推送。变更分类与归档见 `backup/skills-install-20261217/CHANGES.md`。
 7. **未对所有技能做运行期行为测试**：只做了结构/链接/脚本静态检查与渐进式加载实测；未执行各技能附带脚本（按要求不执行未经审查的脚本）。
 8. `trailofbits/skills` 为 CC-BY-SA-4.0：再分发需保留署名与相同许可，记录在元数据中。
 
@@ -368,7 +368,7 @@
 1. 协调者通过 MCP 先做 **L1 发现**：`search_skills(query=…)` / `list_skills(category=…)`，只取 name/描述/分类，不注入全文。
 2. 确定相关技能后 **L2**：`get_skill_instructions(name=…)` 读 SKILL.md 正文；需要细节时 **L3**：`list_skill_resources` → `read_skill_resource` 逐个读参考文件。
 3. 派发前用 `agent-context-protocol/scripts/check_brief.py --json -` 校验任务简报（字段：objective、relevant_files、required_skills、dependencies、base_commit、write_scope、acceptance、user_constraints、git_policy、prior_failure；未授权推送 `may_push:true` 会被拒）。
-4. 查询项目技能组合：`get_project_profile(project='saot')`（31 项）/ `'web-app'`（15 项）；`verify_project_effect(project='saot')` 明确返回 `logical-only`，**不要把它当成框架已物理隔离**。
+4. 查询项目技能组合：`get_project_profile(project='saot')`（31 项）/ `'web-app'`（15 项）。Profile 是按需发现与推荐技能的资源集合，**不是能力白名单**，不限制 Agent 可访问范围，也不限制其自主研究、算法选择、工具创造与技术决策；`verify_project_effect(project='saot')` 返回 `positioning=discovery-and-recommendation-resource-set`、`mechanism=logical-only`，仅用于了解可见范围现状。
 5. Worker 回传按 `references/handoff.md` 格式（含 `git_state`、`test_results`、`user_constraints_check`、`failure_evidence`），再用 `check_brief.py --receipt` 校验。
 6. 账本：协调者独占维护 `.agent-context/ledger.md`，Worker 只写独立交接记录 `.agent-context/tasks/<task_id>.md`；多 Git Worktree 场景以协调者共享账本为准，Worker 提交独立交接。
 
@@ -404,7 +404,7 @@ python backup/skills-install-20261217/rollback.py
 - 安装脚本执行：`import: True 导入 50 个 skill 到中心库`；`metadata set: 50`；`backfill: True filled 50`；`after: 116 added: 50`。
 - 挂载：`mounted global to agents` 覆盖 15 个逐个挂载型启用 Agent，各 25 个；`mount failures: []`；整目录链接 `antigravity` 自动跳过（已整体可见）。
 - 只读 MCP 实测（8 步流程）：`search_skills('three.js 材质')` → `threejs-animation/debugging/geometry`；`search_skills('相机标定')` → `saot-research-preflight`；`list_skills(category=security)` → 4 项；`get_skill_instructions('systematic-debugging')` 1000B；`list_skill_resources` 列出 5 个参考文件；`get_project_profile('saot')` 31 项启用。
-- `verify_project_effect('saot')`：`mechanism=logical-only`，`not_enforced=25`，`enforced_on=['jianying']`（未启用空目录，不代表生效）。
+- `verify_project_effect('saot')`：`positioning=discovery-and-recommendation-resource-set`、`mechanism=logical-only`、`not_enforced=25`、`enforced_on=['jianying']`（仅描述可见范围差异，不代表要求强制隔离）。
 - 回滚脚本 dry-run：`待解除的 Agent 链接: 375`、`待移出中心库: 50`、`待恢复快照 r0013-2026-12-17_212942`。
 
 ---
@@ -415,3 +415,45 @@ python backup/skills-install-20261217/rollback.py
 - `catalog.json`：`D://devtool-hub//catalog.json`（revision 67）
 - 安装脚本：`D://devtool-hub//tmp//skills-research//install_skills.py`
 - 调研源（临时，可清理）：`D://devtool-hub//tmp//skills-research//`
+
+## 十三、管理端收尾（2026-12-17 晚）
+
+### 1. 只读 MCP 适配器与主 MCP 的差异处理
+
+逐项审查了 10 个未进入只读适配器的只读工具，按「无副作用 + 最小权限」处理：
+
+| 工具 | 处理 | 理由 |
+|---|---|---|
+| `detect_conflicts` | **加入** | 只读治理查询（读 catalog/技能正文/挂载状态） |
+| `metadata_coverage` | **加入** | 只读统计 |
+| `verify_project_effect` | **加入** | 只读诊断（报告 Profile 与可见范围差异） |
+| `diagnose` | **加入** | 只读问题列表（复用已审计的 `hub.scan()`） |
+| `mcp_list` | **加入** | 只读分布统计，不返回配置内容 |
+| `list_catalog_backups` | **加入** | 只读快照列表 |
+| `verify_catalog_backup` | **加入** | 只读 sha256 校验（不含 rollback） |
+| `git_status` | **排除** | 返回 remote URL，可能含凭据，超出最小权限 |
+| `agent_probe` | **排除** | 接受任意路径做目录探测，不属于治理查询 |
+| `scan_path` | **排除** | 接受任意路径做文件系统扫描，不属于治理查询 |
+
+结果：只读适配器 18 → **25 个工具**（版本 1.2.0）。`mcp_readonly.py` 改为启动时才裁剪工具表（`configure()`），导入模块无副作用；启动时强制校验白名单工具全部 `readOnlyHint=true` 且不在 `WRITE_ACTIONS`/`MCP_WRITE_TOOLS`。实测：25 个放行、`git_status`/`scan_path`/`agent_probe`/`rollback_catalog` 全部返回「未知工具」。
+
+### 2. 元数据核实补充（只写可核实项，unknown 保持 unknown）
+
+- `categories` 116/116：补 `agent-e-storage` → `project-specific`（按 SKILL.md 实际内容）。
+- `upstream_ref` 64/116：从 `metadata.homepage` / `metadata.official_repository` 补出 `agent-reach`、`ppt-master`；同时清除 6 条把渠道名（`marketplace`/`skillhub`）当 upstream 的历史伪记录（改为未知）。
+- `tags` 56/116：新装 50 个 + 原有 5 个 + `agent-e-storage`；其余无可靠来源，保持 unknown。
+- `version` 42/116、`license` 71/116、`content_hash` 116/116；`depends_on` 0/116（不编造）。
+- 新增回归测试：嵌套 metadata 来源提取、渠道名不算上游、Profile 定位字段。
+
+### 3. Profile 定位与开放研究原则
+
+- Project Profile 明确定位为**按需发现与推荐技能的资源集合，不是能力白名单**：不限制 Agent 可访问范围，不要求物理隔离；`catalog.py`、MCP 工具描述、README、安装报告与 `verify_project_effect` 返回均已统一表述。
+- `agent-context-protocol/SKILL.md` 与 `references/skill-loading.md` 增加「Skills are capability supplements」原则：所有 Skills 都是能力补充，不得限制核心 Agent 的自主研究、算法选择、工具创造及技术决策；`required_skills` 是下限不是上限。
+- SAOT / Web 项目 Profile 的备注同步更新为上述定位。
+
+### 4. Git 改动范围与独立归档
+
+- **devtool-hub**：本轮改动（只读适配器、元数据、Profile 定位、测试、文档）在本地提交，**未推送**；`ui/index.html` 的既有 3D 书架未提交改动未纳入。
+- **中心库**：工作区包含三类改动——① 50 个新技能目录（本轮安装）；② `agent-context-protocol` 的未提交改动（前一轮协议增强 + 本轮开放研究原则补充）；③ 外部任务在 21:51 修改的 `orca-team-local/SKILL.md`、`saot-research-preflight/SKILL.md`（非本轮，未触碰、未纳入归档）。未提交、未推送，未混入其他任务文件。
+- **归档**：`backup/skills-install-20261217/` 下新增 `archive/skills-50-20261217.tar.gz`（50 个已安装技能目录快照 + sha256）、`archive/agent-context-protocol.tar.gz`（协议技能快照）、`CHANGES.md`（本轮变更清单与分类）；并复制 `install_skills.py`、`selection_paths.json` 使备份目录自包含。
+- 测试：102 个单元测试全过；MCP 握手 57 工具；只读适配器 25 工具端到端通过；协议技能 `validate_skill` 通过。

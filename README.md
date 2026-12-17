@@ -178,7 +178,11 @@ silently opening a write path.
 
 ## Project skill profiles
 
-A project declares which skills it uses by name; nothing is copied.
+A project declares which skills it uses by name; nothing is copied. A profile
+is a **discovery and recommendation resource set** for on-demand skill use —
+not a capability allowlist. It never limits which skills an agent may access,
+and it does not restrict the agent's own research, algorithm choice, tool
+creation, or technical decisions.
 
 ```bash
 python catalog.py seed        # populate categories from frontmatter
@@ -392,9 +396,10 @@ Agent 不该把整个技能库塞进上下文。技能分三层按需返回，�
 
 ### 项目技能配置
 
-项目按名字声明要用的技能，不复制文件。支持项目级启用/禁用、依赖解析、
-导出导入为可移植 JSON，以及按项目目录真实信号（`package.json`、`requirements.txt`、
-文件类型）推荐技能。
+项目按名字声明要用的技能，不复制文件。**Profile 是按需发现与推荐技能的资源集合，不是能力白名单**——
+不限制 Agent 可访问的技能范围，也不限制 Agent 的自主研究、算法选择、工具创造与技术决策。
+支持项目级启用/禁用、依赖解析、导出导入为可移植 JSON，以及按项目目录真实信号
+（`package.json`、`requirements.txt`、文件类型）推荐技能。
 
 ```bash
 python catalog.py seed        # 从 frontmatter 补全分类

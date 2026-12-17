@@ -1,16 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Skills Manager 只读 MCP 适配器（渐进式加载版）
+Skills Manager 只读 MCP 适配器（渐进式加载 + 只读治理查询）
 
 用途：给 Orca 的协调者 / Worker 一个**只能读**的技能接口。
-暴露 L1 发现、L2 读指令、L3 读资源和只读治理工具；所有写操作一律不注册。
+暴露 L1 发现、L2 读指令、L3 读资源，以及经逐项审查确认无副作用的治理查询；
+所有写操作一律不注册。
 
 与 E:\\AgentWorkspace\\Orca\\Setup\\toolhub-readonly.py 的区别：
 - 那份是 Orca 环境里已验收的 4 工具白名单，属于 Orca 配置，不在这里改。
 - 这份多暴露了渐进式加载的读取工具（L2/L3）和只读治理查询，
   协调者才能真正按需加载技能，而不是只看到名字列表。
 - 两者互不影响；要用哪份由 MCP 配置决定。
+
+最小权限：只放「能读、且不会改任何状态」的工具。
+明确不开放（见 EXCLUDED 注释）：
+- git_status        —— 输出含 remote URL，可能带凭据
+- agent_probe       —— 接受任意路径做目录探测
+- scan_path         —— 接受任意路径做文件系统扫描
+这三者都不是技能发现/加载/治理查询所必需。
 
 配置示例：
 {
@@ -28,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-import mcp_server as upstream  # noqa: E402
+ADAPTER_VERSION = "1.2.0"
 
 # 只读白名单：发现 + 加载 + 读取类治理工具，一个写工具都不放
 ALLOW = frozenset({
@@ -38,37 +46,57 @@ ALLOW = frozenset({
     "search_skills", "get_skill_metadata", "list_categories",
     # L2 / L3 按需加载
     "get_skill_instructions", "list_skill_resources", "read_skill_resource",
-    # 只读治理
+    # 只读治理：校验、重复、依赖、兼容性、冲突、覆盖度
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
-    # 项目技能配置（只读部分）
+    "detect_conflicts", "metadata_coverage",
+    # 只读诊断：环境问题列表、MCP 配置分布（不返回配置内容）
+    "diagnose", "mcp_list",
+    # 项目技能配置（只读部分；Profile 是发现与推荐资源集合，不是能力白名单）
     "list_projects", "get_project_profile", "export_project_profile",
-    "recommend_skills_for_project",
+    "recommend_skills_for_project", "verify_project_effect",
+    # catalog 备份查看与校验（只读；不含 rollback）
+    "list_catalog_backups", "verify_catalog_backup",
 })
 
-_missing = ALLOW - set(upstream.HANDLERS)
-if _missing:
-    raise RuntimeError(f"Skills Manager 版本变化，缺少已批准的工具: {sorted(_missing)}")
+# 明确不进入只读适配器的只读工具（有信息泄露面或属任意路径探测）
+EXCLUDED = frozenset({"git_status", "agent_probe", "scan_path"})
 
-# 只放「既有白名单、又明确标注 readOnlyHint」的工具。
-# 标注缺失或为 false 一律剔除 —— 宁可少暴露，不可误开放。
-upstream.TOOLS = [
-    t for t in upstream.TOOLS
-    if t.get("name") in ALLOW and t.get("annotations", {}).get("readOnlyHint") is True
-]
 
-_dropped = ALLOW - {t["name"] for t in upstream.TOOLS}
-if _dropped:
-    raise RuntimeError(f"这些工具未标注为只读，已拒绝暴露: {sorted(_dropped)}")
+def configure(upstream):
+    """把主 MCP 的工具表裁剪为只读白名单（在启动时调用，导入模块本身无副作用）。"""
+    missing = ALLOW - set(upstream.HANDLERS)
+    if missing:
+        raise RuntimeError(f"Skills Manager 版本变化，缺少已批准的工具: {sorted(missing)}")
 
-# 写操作集合里绝不能出现白名单工具
-if set(upstream.hub.WRITE_ACTIONS) & ALLOW:
-    raise RuntimeError("Skills Manager 版本变化：只读工具被标记为写操作")
+    # 只放「既有白名单、又明确标注 readOnlyHint」的工具。
+    # 标注缺失或为 false 一律剔除 —— 宁可少暴露，不可误开放。
+    tools = [
+        t for t in upstream.TOOLS
+        if t.get("name") in ALLOW and t.get("annotations", {}).get("readOnlyHint") is True
+    ]
+    dropped = ALLOW - {t["name"] for t in tools}
+    if dropped:
+        raise RuntimeError(f"这些工具未标注为只读，已拒绝暴露: {sorted(dropped)}")
 
-upstream.HANDLERS = {k: upstream.HANDLERS[k] for k in ALLOW}
-upstream.SERVER_INFO = {"name": "skill-manager-readonly", "version": upstream.SERVER_INFO["version"]}
+    # 写操作集合里绝不能出现白名单工具
+    if set(upstream.hub.WRITE_ACTIONS) & ALLOW:
+        raise RuntimeError("Skills Manager 版本变化：只读工具被标记为写操作")
+    if set(getattr(upstream, "MCP_WRITE_TOOLS", ())) & ALLOW:
+        raise RuntimeError("Skills Manager 版本变化：只读工具出现在 MCP 写工具集合")
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
+    upstream.TOOLS = tools
+    upstream.HANDLERS = {k: upstream.HANDLERS[k] for k in ALLOW}
+    upstream.SERVER_INFO = {"name": "skill-manager-readonly", "version": ADAPTER_VERSION}
 
-upstream.main()
+
+def main():
+    import mcp_server as upstream
+    configure(upstream)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8")
+    upstream.main()
+
+
+if __name__ == "__main__":
+    main()

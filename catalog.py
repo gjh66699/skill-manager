@@ -42,6 +42,9 @@ L1_DESC_MAX = 200
 L2_DEFAULT_CHARS = 8000
 L3_DEFAULT_CHARS = 12000
 
+# 这些只是分发渠道/来源类别，不是能定位到具体来源的 upstream.ref
+_CHANNEL_REFS = frozenset({"", "marketplace", "skillhub", "local", "unknown"})
+
 RESOURCE_DIRS = ("references", "scripts", "examples", "assets", "templates", "agents")
 
 # ---------------------------------------------------------------- 分类体系
@@ -846,13 +849,29 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
 
     # upstream.ref 必须是「能定位到具体来源」的值。
     # side["source"] 只是分发渠道（skillhub / marketplace），几十个技能都相同，
-    # 拿它当 ref 会让去重把所有同渠道技能误报成一组。
+    # 拿它当 ref 会让去重把所有同渠道技能误报成一组；catalog 里历史遗留的
+    # 渠道名（ref == marketplace/skillhub）同样不算具体来源，按未知处理。
     upstream = cat.get("upstream")
+    channel_hint = ""
+    if isinstance(upstream, dict):
+        _ref = str(upstream.get("ref") or "").strip()
+        if _ref.lower() in _CHANNEL_REFS:
+            channel_hint = _ref or str(upstream.get("type") or "")
+            upstream = None
     if not upstream:
-        ref = pick(fm.get("github"), fm.get("homepage"), side.get("canonicalName"))
-        channel = side.get("source") or side.get("namespace")
+        # 来源字段可能写在顶层（github/homepage），也可能写在 metadata 里
+        # （homepage / official_repository / repository）——都是技能自己声明的，可核实。
+        ref = pick(fm.get("github"), fm.get("homepage"),
+                   nested.get("homepage"), nested.get("official_repository"),
+                   nested.get("repository"), side.get("canonicalName"))
+        channel = side.get("source") or side.get("namespace") or channel_hint
         if ref:
-            upstream = {"type": str(side.get("source") or "unknown"), "ref": str(ref)}
+            ref_s = str(ref)
+            kind = str(side.get("source") or "").strip()
+            if kind.lower() in _CHANNEL_REFS:
+                low = ref_s.lower()
+                kind = "git" if ("github.com/" in low or "gitlab.com/" in low) else "homepage"
+            upstream = {"type": kind, "ref": ref_s}
         elif channel:
             upstream = {"type": str(side.get("source") or "unknown"), "ref": "",
                         "channel": str(channel)}
@@ -888,8 +907,11 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
                         "metadata" if nested.get("license") else
                         "sidecar" if side.get("license") else
                         "catalog" if cat.get("license") else "unknown"),
-            "upstream": ("catalog" if cat.get("upstream") else
+            "upstream": ("catalog" if (isinstance(cat.get("upstream"), dict)
+                                       and str((cat.get("upstream") or {}).get("ref") or "").strip().lower() not in _CHANNEL_REFS) else
                          "frontmatter" if (fm.get("github") or fm.get("homepage")) else
+                         "metadata" if (nested.get("homepage") or nested.get("official_repository")
+                                        or nested.get("repository")) else
                          "sidecar" if side.get("canonicalName") else
                          "channel" if (side.get("source") or side.get("namespace")) else "unknown"),
             "tags": ("frontmatter" if fm.get("tags") else
@@ -1670,13 +1692,12 @@ def resolve_project(pid: str) -> dict:
 
 
 def verify_project_effect(pid: str, agent: str = "") -> dict:
-    """区分「逻辑技能集合」和「实际生效的项目级加载」。
+    """报告项目技能配置与各 Agent 可见技能范围的差异（只读诊断）。
 
-    Project Skill Profile 目前只是 catalog 里的一个逻辑集合：它决定
-    「这个项目该用哪些技能」，供协调者写简报时参考。
-    它**不会**改变任何 agent 的 skills 目录 —— agent 仍然看得到中心库全部技能。
-
-    这个函数把两件事分开报告，避免把逻辑配置误当成已生效的加载限制。
+    Project Skill Profile 的定位是「按需发现与推荐技能的资源集合」，
+    不是 Agent 的能力白名单：它不限制 Agent 可访问的技能范围，也不改动
+    任何 agent 的 skills 目录。本函数只如实报告可见范围与 profile 的差异，
+    帮助协调者了解环境现状，不构成对 Profile 的强制要求。
     """
     r = resolve_project(pid)
     if not r.get("ok"):
@@ -1716,9 +1737,9 @@ def verify_project_effect(pid: str, agent: str = "") -> dict:
             "outside_profile": len(outside),
             "outside_sample": outside[:12],
             "enforced": len(outside) == 0,
-            "note": ("整目录链接：无法按技能排除，profile 不生效"
+            "note": ("整目录链接：该 Agent 可见全部中心库技能（Profile 只是发现/推荐资源集合，不限制可见范围）"
                      if whole else
-                     "逐个 junction：仍需手工摘掉 profile 之外的技能才等于生效"),
+                     "逐个 junction：可见范围由该 Agent 的挂载决定（Profile 不改变挂载）"),
         })
 
     enforced = [x for x in rows if x["enforced"]]
@@ -1726,22 +1747,29 @@ def verify_project_effect(pid: str, agent: str = "") -> dict:
         "ok": True,
         "project": r["id"],
         "profile_enabled": sorted(enabled),
+        "positioning": "discovery-and-recommendation-resource-set",
         "mechanism": "logical-only",
-        "explanation": "Project Skill Profile 是逻辑集合，不改动任何 agent 的 skills 目录。"
-                       "它影响的是「协调者写简报时该要求加载哪些技能」，"
-                       "不是「agent 实际能看到的技能范围」。",
+        "explanation": "Project Skill Profile 是按需发现与推荐技能的资源集合，不是 Agent 能力白名单："
+                       "它不限制 Agent 可访问的技能范围，也不改动任何 agent 的 skills 目录。"
+                       "enforced_on / not_enforced_on 仅描述可见范围与 profile 是否一致，"
+                       "不代表需要强制隔离。",
         "agents": rows,
         "enforced_on": [x["agent"] for x in enforced],
         "not_enforced_on": [x["agent"] for x in rows if not x["enforced"]],
-        "how_to_enforce": "要真正限制 agent 的可见范围，需要用 set_agent_skills 摘掉 profile 之外的挂载；"
-                          "整目录链接的 agent（whole_dir_linked=true）做不到按技能排除。",
+        "how_to_enforce": "Profile 不需要也不承担可见范围隔离。各 Agent 实际可见哪些技能，"
+                          "由该 Agent 自己的挂载管理决定（set_agent_skills 等挂载操作属于环境维护，"
+                          "不是 Profile 生效）。",
     }
 
 
 def set_project(pid: str, name: str = "", path: str = "", skills: list | None = None,
                 disabled: list | None = None, recommend: list | None = None,
                 notes: str | None = None) -> dict:
-    """写入项目配置。传 None 的字段保持原值。读-改-写在 catalog 锁内完成。"""
+    """写入项目配置。传 None 的字段保持原值。读-改-写在 catalog 锁内完成。
+
+    Profile 是按需发现与推荐技能的资源集合，不是能力白名单；这里只维护
+    catalog.json 里的声明，不触碰任何 agent 的 skills 目录。
+    """
     with hub.file_lock("catalog"):
         data = load()
         key = _proj_key(pid)

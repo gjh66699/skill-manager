@@ -1,7 +1,7 @@
 # Skills Manager 评审简报
 
 > 用途：发给外部模型做独立评审。本文档自包含——评审方看不到这台机器，所有结论都附了实测数据。
-> 更新：2026-12-16 第二轮（按外部评审意见完成针对性收尾）
+> 更新：2026-12-17 第三轮收尾（开源技能安装、只读适配器补齐、元数据核实、Profile 定位）
 > 评审对象：`catalog.py` / `mcp_server.py` / `mcp_readonly.py` / `sm_lock.py` / `agent-context-protocol`
 
 ---
@@ -20,7 +20,7 @@
 
 ```
 中心库（物理存储，唯一真实来源）
-  E:\dev_cache\agent\agent-skills\skills\     66 个技能，137 MB
+  E:\dev_cache\agent\agent-skills\skills\     116 个技能（2026-12-17 安装 50 个开源技能后）
   ~/.agent-skills 是指向它的 symlink
         │ 目录联接（junction），不复制
         ├──→ ~/.dsh/skills / ~/.codex/skills / ~/.workbuddy-ai/skills  逐个 junction
@@ -30,9 +30,9 @@
 | 层 | 文件 | 行数 | 职责 |
 |---|---|---|---|
 | 物理层 | `hub.py` | 3157 | 扫描、junction 管理、诊断、MCP 配置同步、git 备份、HTTP 服务 |
-| 逻辑层 | `catalog.py` + `catalog.json` | 2192 | 分类、标签、依赖、上游、版本、校验、去重、冲突、兼容性、项目配置 |
+| 逻辑层 | `catalog.py` + `catalog.json` | 2243 | 分类、标签、依赖、上游、版本、校验、去重、冲突、兼容性、项目配置 |
 | 锁 | `sm_lock.py` | 114 | 跨进程 + 跨线程互斥 |
-| 接口层 | `mcp_server.py`（57 工具：28 只读 / 15 破坏性 / 4 联网 / 10 只增不改）、`mcp_readonly.py`（18 只读） | 1094 / 74 | MCP stdio，零第三方依赖 |
+| 接口层 | `mcp_server.py`（57 工具：28 只读 / 15 破坏性 / 4 联网 / 10 只增不改）、`mcp_readonly.py`（25 只读） | 1096 / 102 | MCP stdio，零第三方依赖 |
 | 协作规范 | 中心库技能 `agent-context-protocol` | — | 简报、渐进加载、账本、凭据 |
 
 **明确不碰**：中心库的 `skills-manager.db` 属于另一个桌面程序，本轮只读不写。
@@ -60,7 +60,7 @@
 | 可验证回滚 | `verify_catalog_backup` 重算 sha256 比对；篡改过的快照拒绝回滚 | `test_tampered_backup_refused` |
 | 版本记录 | `revision` 每次写入递增，回滚后继续递增不回退 | `test_revision_increments` |
 | 并发保护 | `sm_lock` 跨进程文件锁 + 进程内 RLock；`save()` 检测 revision 不匹配抛 `CatalogConflict` | `test_conflict_rejected`、`test_no_lost_update`、`TestLockSharing` |
-| 只读调用链审计 | 25 个只读工具逐个调用，比对中心库/catalog/git HEAD/工作区状态快照 | `tests/test_readonly_audit.py`（5 项断言全过） |
+| 只读调用链审计 | 28 个只读工具逐个调用，比对中心库/catalog/git HEAD/工作区状态快照 | `tests/test_readonly_audit.py`（5 项断言全过） |
 
 **并发保护的一个坑**（已修）：`python hub.py` 以 `__main__` 运行，而 `catalog.py` 里
 `import hub` 会再加载一份 `hub`——同一进程两份实例。锁状态放在 `hub` 里时，两份实例各有一把，
@@ -114,82 +114,84 @@
 ② 实际消耗取决于框架是否真的加载全部技能，取决于运行时行为而非文件体积；
 ③ 缓存命中会改变真实计费。
 
+### 第三轮收尾（2026-12-17）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 开源技能安装 | 中心库 66 → 116（10 个仓库，固定 commit；全局 25 / 项目专用 25） | `docs/OPEN-SOURCE-SKILLS-INSTALL-REPORT.md`、`backup/skills-install-20261217/` |
+| 只读适配器补齐 | 18 → 25 个工具：新增 `detect_conflicts` `metadata_coverage` `verify_project_effect` `diagnose` `mcp_list` `list_catalog_backups` `verify_catalog_backup`；明确排除 `git_status`（remote URL 可能含凭据）、`agent_probe` / `scan_path`（任意路径探测） | `tests/test_management_wrapup.py`（单元 + 子进程端到端） |
+| 元数据核实 | categories 116/116；补出 `agent-reach` / `ppt-master` 的 metadata 来源；清除 6 条把渠道名（marketplace/skillhub）当 upstream 的伪记录；tags 56/116、version 42/116、license 71/116、upstream_ref 64/116、depends_on 0/116 保持 unknown | `metadata_coverage`、`test_metadata_official_repository` 等 |
+| Profile 定位 | 明确为**按需发现与推荐技能的资源集合，不是能力白名单**；不限制 Agent 可访问范围；`verify_project_effect` 返回 `positioning=discovery-and-recommendation-resource-set` | `catalog.py`、MCP 工具描述、README、协议技能 |
+| 开放研究原则 | 写入 `agent-context-protocol`：Skills 是能力补充，不限制 Agent 的自主研究、算法选择、工具创造、技术决策；`required_skills` 是下限不是上限 | 中心库技能 `agent-context-protocol/SKILL.md` |
+| 归档 | `backup/skills-install-20261217/`：manifest、安装前快照、回滚脚本、50 技能归档包、变更清单；devtool-hub 本地提交，未推送；中心库未提交 | `backup/skills-install-20261217/CHANGES.md` |
+
 ---
 
 ## 5. 测试证据
 
 ```
-python -m unittest discover -s tests    # 89 个测试全过
+python -m unittest discover -s tests    # 102 个测试全过
 python tests/check_handshake.py         # 57 工具，annotations 全部合法
 ```
 
 | 测试文件 | 数量 | 覆盖 |
 |---|---|---|
-| `test_catalog.py` | 20 | frontmatter 解析、路径穿越、原子写入、只读白名单 |
+| `test_catalog.py` | 36 | frontmatter 解析、路径穿越、原子写入、只读白名单 |
 | `test_p0_safety.py` | 13 | 按路径提交、推送默认关闭、catalog 备份/回滚/篡改、并发、锁共享 |
 | `test_readonly_audit.py` | 5 | 只读工具无文件改动、无 git 写、无网络 |
-| `test_p1_p2.py` | 20 | 三种口径、完整流程、续读拼接、协议字段、校验器拒绝规则 |
+| `test_p1_p2.py` | 22 | 三种口径、完整流程、续读拼接、协议字段、校验器拒绝规则 |
 | `test_tools.py` | 15 | 工具 schema、annotations、渐进加载工具只读 |
+| `test_management_wrapup.py` | 11 | 只读适配器范围/端到端、嵌套来源提取、渠道伪来源、Profile 定位 |
 | `check_handshake.py` | — | MCP 协议握手 + 57 工具 |
 
 ---
 
-## 6. 未完成能力
+## 6. 未完成能力（按当前定位）
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| 技能冲突的语义判断 | **不做** | 只识别有明确依据的冲突（声明字段、分类、正文原句）。任意两个技能的指令是否矛盾没有可靠依据，误报会淹没真问题 |
-| 版本更新检查 | **未做** | 能读出 30 个技能的 version，但没有上游版本比对。`upstream_ref` 只有 18/66，做不了更新提示 |
-| 依赖关系数据 | **空** | 依赖解析代码完整，但 0/66 个技能声明 `depends_on`。不编造依赖 |
-| 标签覆盖 | **低** | 5/66。搜索主要靠描述和正文索引，不是标签 |
-| 运行时加载行为 | **未验证** | 只做了静态检查（目录内容、挂载方式、配置键）。没有启动模型，因此不能证明框架是否真的把全部 SKILL.md 注入上下文 |
-| 协议强制 | **未做** | `agent-context-protocol` 是规范 + 校验脚本，没有运行时强制。Worker 可以不写账本，简报校验只在人工调用时生效 |
-| 中心库 git 推送 | **未做** | 有 1 个未推送提交 + 3 个修改 + 5 个未跟踪目录（含新技能）。推送是写操作且影响所有 agent，未经用户同意不执行 |
-| Orca 侧接入 | **未做** | 只提供 `orca-integration.md` 说明。是否接入由 Orca 环境维护者决定 |
+| 技能冲突的语义判断 | **不做** | 只识别有明确依据的冲突；不做自然语言语义矛盾推断 |
+| 版本更新检查 | **未做** | 只记录能核实到的 version（42/116）与 upstream commit；没有上游新版本比对 |
+| 依赖关系数据 | **空** | 依赖解析代码在，但 0/116 声明 depends_on；不编造依赖 |
+| 标签覆盖 | **部分** | 56/116；有可靠来源的已填（新装 50 + 原有 5 + agent-e-storage），其余保持 unknown |
+| 运行时加载行为 | **由 Dot 负责** | 本轮不做；静态检查只能确认目录可见与挂载方式 |
+| 协议强制 / Orca 接入 | **由 Dot 负责** | `agent-context-protocol` 是规范 + 校验脚本；接入由 Orca 环境维护者决定 |
+| 中心库 git 推送 | **未做** | 工作区有 50 个新技能目录 + agent-context-protocol 改动，未提交、未推送（需用户授权） |
+| 只读适配器 | **已完成** | 25 个只读工具；排除 3 个只读但超出最小权限的工具 |
 
 ---
 
 ## 7. 剩余限制
 
-1. **元数据覆盖度仍是主要短板**。version 45.5%、license 31.8%、upstream 27.3%、tags 7.6%、
-   depends_on 0%。补全逻辑已实现，但只写能验证的字段，查不到就留 `unknown`。
-
-2. **Project Skill Profile 目前只是逻辑集合**。实测 25 个 agent 全部 `not_enforced`：
-   agent 仍能看到中心库全部技能。profile 影响的是「协调者写简报时该要求加载哪些技能」，
-   不是「agent 实际能看到的范围」。要真正限制可见范围需要 `set_agent_skills`；
-   Antigravity 是整目录链接，做不到按技能排除。
-
-3. **安装记录库的哈希口径不可复现**。实测用「SKILL.md 原始字节 / 去空白 / 统一换行 / 整目录」
-   四种口径都算不出该库的 `content_hash`。所以只记录两个哈希供人工参考，不做一致性判定。
-   自己的 `content_hash` 用自己的口径，只用于前后对比。
-
-4. **并发保护的范围**。`sm_lock` 保护 catalog 写入和 MCP 写工具；`revision` 检测能挡住
-   「读到旧值后写回」；但两个进程各自只读后再写，仍要靠锁串行化。
-
-5. **搜索的语义能力有限**。复合词（"单目三维重建"）的语义匹配靠算法调不出来，
-   最终靠标签补可发现性。
-
-6. **未验证框架运行时行为**。这是当前最大的未知：静态检查显示四个框架都能看到 65–66 个技能，
-   但它们是否在启动时全量注入上下文，没有实测。
+1. **元数据覆盖度**：version 42/116 (36.2%)、license 71/116 (61.2%)、upstream_ref 64/116 (55.2%)、
+   tags 56/116 (48.3%)、depends_on 0/116。只写能核实字段，查不到保持 `unknown`；
+   categories 116/116、content_hash 116/116。
+2. **Project Skill Profile 是按需发现与推荐技能的资源集合，不是能力白名单**。
+   它不限制 Agent 可访问的技能范围，也不改动任何 agent 的 skills 目录；不要求物理隔离。
+   `verify_project_effect` 仅报告可见范围与 Profile 的差异。
+3. **整目录链接 Agent 可见全部 116 个技能**（antigravity、claude、cursor、gemini、junie、
+   qoderwork、qoderworkcn、qwen、trae-cn）；逐个挂载型启用 Agent 可见全局 25 个 +
+   原有技能，项目专用 25 个未挂载。这是各环境的挂载现状，不是缺陷。
+4. **安装记录库的哈希口径不可复现**，只记录两个哈希供人工参考，不做一致性判定。
+5. **并发保护范围**：`sm_lock` 保护 catalog 写入和 MCP 写工具；`revision` 检测挡住「读到旧值后写回」。
+6. **搜索的语义能力有限**：复合词的语义匹配靠标签补可发现性。
+7. **运行时加载行为未验证**（由 Dot 负责）：不能从静态检查推断框架是否全量注入上下文。
+8. **渠道型来源不算 upstream**：marketplace/skillhub 等渠道名按未知处理，不制造「有来源」的假象。
+9. **Skills 的定位**：所有 Skills 都是能力补充，不得限制核心 Agent 的自主研究、算法选择、
+   工具创造及技术决策（Agent-driven Monocular SAOT 为开放式 Agent 研究架构）。
 
 ---
 
 ## 8. 想请评审方继续回答的问题
 
-1. **元数据补全**：tags 7.6%、depends_on 0% 是数据缺口还是设计问题？
-   有没有低成本批量补全办法（从 `_skillhub_meta.json` 推、从 SKILL.md 正文抽）？
-
-2. **profile 机制**：既然 `logical-only`，是否应该把它明确定位为「协调者的技能推荐清单」，
-   而不是「项目级技能隔离」？或者补一个真正生效的机制？
-
-3. **运行时验证**：有没有不启动模型、不消耗额度就能验证框架加载行为的方法？
-   （例如读框架日志、查上下文快照、或看配置文档）
-
-4. **协议强制落点**：在派发链路上强制校验简报会不会和 Orca 调度冲突？更轻量的落点在哪？
-
-5. **更新检查**：`upstream_ref` 只有 18/66 的情况下，做版本更新提示的最小可行方案是什么？
-
-6. **遗漏**：对照任务要求，有哪些自认为做了但实际没到位、或没意识到的缺口？
+1. **元数据**：tags 56/116、depends_on 0/116 是数据缺口还是设计选择？
+   有没有低成本、又不编造数据的补全办法？
+2. **Profile 定位已确定**为「按需发现与推荐资源集合，不是能力白名单」；
+   在这个定位下，还有哪些配套的发现/推荐体验值得补？
+3. **运行时验证**（由 Dot 负责）：有没有不启动模型、不消耗额度就能验证框架加载行为的方法？
+4. **协议落点**（由 Dot 负责）：在派发链路上接入简报校验，怎样最轻量？
+5. **更新检查**：`upstream_ref` 64/116 的情况下，做版本更新提示的最小可行方案是什么？
+6. **遗漏**：对照当前定位，还有哪些自认为做了但实际没到位、或没意识到的缺口？
 
 ---
 
@@ -198,7 +200,7 @@ python tests/check_handshake.py         # 57 工具，annotations 全部合法
 ```bash
 cd D:\devtool-hub
 
-python -m unittest discover -s tests -v      # 89 个测试
+python -m unittest discover -s tests -v      # 102 个测试
 python tests/check_handshake.py               # MCP 握手 + 57 工具 annotations
 
 python catalog.py seed                       # 分类种子
@@ -223,15 +225,16 @@ python E:\dev_cache\agent\agent-skills\skills\agent-context-protocol\scripts\che
 
 | 文件 | 行数 | 说明 |
 |---|---|---|
-| `catalog.py` | 2192 | 逻辑元数据层 |
-| `catalog.json` | — | 元数据存储，66 技能 + 2 项目配置，revision 13 |
+| `catalog.py` | 2243 | 逻辑元数据层 |
+| `catalog.json` | — | 元数据存储，116 技能 + 2 项目配置，revision 72 |
 | `hub.py` | 3157 | 物理层 + HTTP 端点 |
-| `mcp_server.py` | 1094 | 57 个 MCP 工具 |
-| `mcp_readonly.py` | 74 | 18 个只读工具适配器 |
+| `mcp_server.py` | 1096 | 57 个 MCP 工具 |
+| `mcp_readonly.py` | 102 | 25 个只读工具适配器（排除 3 个） |
 | `sm_lock.py` | 114 | 跨进程 + 跨线程锁 |
 | `check_agent_loading.py` | 120 | 框架加载行为静态检查 |
 | `measure_loading.py` | 122 | 三种口径测量 |
-| `tests/*.py` | 1134 | 89 个测试 |
+| `tests/*.py` | 1355 | 102 个测试 |
+| `docs/OPEN-SOURCE-SKILLS-INSTALL-REPORT.md` | — | 开源技能安装与交接报告 |
 | 中心库 `agent-context-protocol/` | — | SKILL.md + 5 references + 1 script |
 
 仓库：`github.com/gjh66699/skills-manager`

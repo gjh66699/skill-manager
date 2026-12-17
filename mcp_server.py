@@ -172,9 +172,9 @@ TOOLS = [
       "用来判断哪些信息还是空白。"),
 
     T("verify_project_effect",
-      "验证项目技能配置是否真的限制了 agent 的技能范围。"
-      "会明确区分「逻辑技能集合」和「实际生效的项目级加载」—— "
-      "profile 目前只是逻辑集合，不改动任何 agent 的 skills 目录。",
+      "只读诊断：报告某个项目技能配置（Profile）与各 Agent 可见技能的差异。"
+      "Profile 是按需发现与推荐技能的资源集合，不是能力白名单，不限制 Agent 可访问范围；"
+      "返回的 enforced 字段仅描述可见范围是否与 Profile 一致，不代表要求强制隔离。",
       {"project": {"type": "string", "description": "项目 id"},
        "agent": {"type": "string", "description": "只看某个 agent，可选"}},
       ["project"]),
@@ -185,13 +185,15 @@ TOOLS = [
       "不同项目可以有不同的技能集合，不需要复制技能文件。"),
 
     T("get_project_profile",
-      "取某个项目的技能配置：声明的技能、被禁用的技能、依赖解析后实际启用的集合、"
-      "以及中心库里缺失的技能。Worker 派发时用它确定该任务该加载哪些技能。",
+      "取某个项目的技能配置：声明的技能、被禁用的技能、依赖解析后的集合、"
+      "以及中心库里缺失的技能。Profile 是按需发现与推荐技能的资源集合，"
+      "不是能力白名单，不限制 Agent 可访问范围；派发任务时用它推荐该任务可加载哪些技能。",
       {"project": {"type": "string", "description": "项目 id，如 saot / web-app"}},
       ["project"]),
 
     T("set_project_profile",
       "创建或更新项目技能配置。skills 传技能名列表（引用中心库，不复制文件）。"
+      "Profile 是按需发现与推荐技能的资源集合，不是能力白名单，不限制 Agent 可访问范围。"
       "disabled 里的技能即使被依赖解析拉到也会被排除。",
       {"project": {"type": "string", "description": "项目 id"},
        "name": {"type": "string", "description": "显示名，可选"},
