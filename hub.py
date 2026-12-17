@@ -915,8 +915,13 @@ def norm_server_cfg(cfg):
     return out
 
 
-def cfg_fingerprint(ncfg):
-    """去掉 env 值、归一化路径写法后的指纹，判断两个配置是否真等价"""
+def cfg_fingerprint(ncfg, agent_id=""):
+    """去掉 env 值、归一化路径写法后的指纹，判断两个配置是否真等价。
+
+    agent_id：若某个参数恰好等于当前 agent 的 id（例如 workbuddy_bridge 末尾传
+    自己的名字），视为「按 agent 的固定参数」，统一替换成 {agent} 再比较，
+    避免把按设计不同的参数误报成配置漂移。
+    """
     c = dict(ncfg)
     c.pop("env", None)
     c.pop("disabled", None)
@@ -937,11 +942,14 @@ def cfg_fingerprint(ncfg):
             c[k] = v.lower()
     if "args" in c and isinstance(c["args"], list):
         norm = []
+        aid = str(agent_id or "").strip().lower()
         for a in c["args"]:
             a = str(a).replace("\\\\", "/").replace("\\", "/")
             a = a.replace("//", "/")
+            if aid and a.strip().lower() == aid:
+                a = "{agent}"
             # 内嵌 node 路径差异不影响语义，归一化
-            if a.lower().endswith(".exe") or "/node" in a.lower() or a.lower().endswith("cli.js"):
+            elif a.lower().endswith(".exe") or "/node" in a.lower() or a.lower().endswith("cli.js"):
                 a = a.split("/")[-1]
             norm.append(a)
         c["args"] = norm
@@ -1125,7 +1133,7 @@ def scan():
             for sname, cfg in servers.items():
                 mcp_matrix.setdefault(sname, {}).setdefault(a["id"], []).append({
                     "file": fn, "format": fmt, "cfg": cfg,
-                    "fp": cfg_fingerprint(cfg),
+                    "fp": cfg_fingerprint(cfg, a["id"]),
                 })
         # ---- plugins
         plist = read_plugins(a)
@@ -1342,12 +1350,18 @@ def backup_path(p: Path):
 
 
 def list_backups():
-    """列出所有备份快照（新的在前）"""
+    """列出所有备份快照（新的在前）。
+
+    只列真正的配置快照目录：
+    - 跳过 backup/catalog（catalog.json 自己的快照库，由 catalog.py 管理）
+    - 有 manifest.json 但里面没有 files 字典的目录（如技能安装归档）不是配置快照，跳过
+    - 没有 manifest.json 的旧目录按 legacy 列出（文件在，但没记录原路径）
+    """
     out = []
     if not BACKUP_DIR.is_dir():
         return out
     for d in sorted(BACKUP_DIR.iterdir(), reverse=True):
-        if not d.is_dir():
+        if not d.is_dir() or d.name == "catalog":
             continue
         mf = d / "manifest.json"
         files = []
@@ -1355,7 +1369,10 @@ def list_backups():
         if mf.is_file():
             try:
                 data = json.loads(mf.read_text(encoding="utf-8"))
-                for k, v in (data.get("files") or {}).items():
+                fmap = data.get("files") if isinstance(data, dict) else None
+                if not isinstance(fmap, dict):
+                    continue  # 非配置快照目录（例如安装归档），不展示
+                for k, v in fmap.items():
                     files.append({
                         "key": k, "origin": v.get("origin", ""),
                         "name": v.get("name", ""), "stored": v.get("stored", ""),

@@ -189,5 +189,64 @@ class TestProfilePositioning(unittest.TestCase):
         self.assertIn("不限制", r.get("explanation", ""))
 
 
+class TestCfgFingerprintAgentArg(unittest.TestCase):
+    """按 agent 传自身名字的参数不算配置漂移；真正的路径差异仍要报。"""
+
+    def _cfg(self, args):
+        return {"type": "stdio", "command": "node.exe", "args": args}
+
+    def test_per_agent_arg_is_normalized(self):
+        base = "C:/x/workbuddy-bridge-installed/bin/shared.mjs"
+        a = hub.cfg_fingerprint(self._cfg([base, "antigravity"]), "antigravity")
+        b = hub.cfg_fingerprint(self._cfg([base, "codex"]), "codex")
+        self.assertEqual(a, b)
+        # 不传 agent_id 时仍按字面不同
+        self.assertNotEqual(hub.cfg_fingerprint(self._cfg([base, "antigravity"])),
+                            hub.cfg_fingerprint(self._cfg([base, "codex"])))
+
+    def test_real_path_difference_still_detected(self):
+        a = hub.cfg_fingerprint(self._cfg(["C:/x/backend/studio_mcp.py", "Codex"]), "codex")
+        b = hub.cfg_fingerprint(self._cfg(["C:/x/release/win-unpacked/resources/backend/studio_mcp.py"]),
+                                "workbuddy")
+        self.assertNotEqual(a, b)
+
+
+class TestListBackupsFilter(unittest.TestCase):
+    """本地快照列表只列真正的配置快照目录。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="bk-filter-"))
+        self._orig = hub.BACKUP_DIR
+        hub.BACKUP_DIR = self.tmp
+
+    def tearDown(self):
+        hub.BACKUP_DIR = self._orig
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_filters_non_snapshot_dirs(self):
+        # 1) 正常新格式快照
+        d = self.tmp / "20261220-000001"; d.mkdir()
+        (d / "k1.json").write_text("{}", encoding="utf-8")
+        (d / "manifest.json").write_text(json.dumps({"files": {"k1": {
+            "origin": "C:/x/mcp.json", "name": "mcp.json", "stored": "k1.json",
+            "size": 2, "time": "t"}}}), encoding="utf-8")
+        # 2) catalog 自己的快照库
+        (self.tmp / "catalog").mkdir()
+        (self.tmp / "catalog" / "history.json").write_text("[]", encoding="utf-8")
+        # 3) 技能安装归档（manifest 没有 files 字典）
+        inst = self.tmp / "skills-install-20261217"; inst.mkdir()
+        (inst / "manifest.json").write_text(json.dumps({"installed": {}, "after_count": 116}),
+                                            encoding="utf-8")
+        (inst / "CHANGES.md").write_text("x", encoding="utf-8")
+        # 4) 旧格式快照（无 manifest）
+        old = self.tmp / "20261201-000000"; old.mkdir()
+        (old / "mcp.json").write_text("{}", encoding="utf-8")
+
+        got = {b["id"]: b for b in hub.list_backups()}
+        self.assertEqual(set(got), {"20261220-000001", "20261201-000000"})
+        self.assertFalse(got["20261220-000001"]["legacy"])
+        self.assertTrue(got["20261201-000000"]["legacy"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
