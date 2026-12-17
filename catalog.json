@@ -10,10 +10,35 @@
       "skills": [
         "agent-context-protocol",
         "dev-god",
+        "experimental-design",
+        "hf-cli",
+        "hf-mem",
+        "huggingface-papers",
+        "huggingface-vision-trainer",
+        "jupyter-notebook",
+        "matplotlib",
         "orca-cli",
         "orca-team-local",
         "orchestration",
-        "saot-research-preflight"
+        "pytorch-lightning",
+        "saot-research-preflight",
+        "scientific-critical-thinking",
+        "scientific-visualization",
+        "scikit-learn",
+        "statistical-analysis",
+        "statistical-power",
+        "threejs-animation",
+        "threejs-debugging",
+        "threejs-geometry",
+        "threejs-materials",
+        "threejs-performance",
+        "threejs-r3f",
+        "threejs-scene",
+        "threejs-shaders",
+        "threejs-web",
+        "threejs-webgpu",
+        "transformers",
+        "uncertainty-and-units"
       ]
     },
     "web-app": {
@@ -25,11 +50,21 @@
         "dev-god",
         "orca-cli",
         "orca-team-local",
-        "orchestration"
+        "orchestration",
+        "threejs-animation",
+        "threejs-debugging",
+        "threejs-geometry",
+        "threejs-materials",
+        "threejs-performance",
+        "threejs-r3f",
+        "threejs-scene",
+        "threejs-shaders",
+        "threejs-web",
+        "threejs-webgpu"
       ]
     }
   },
-  "revision": 13,
+  "revision": 67,
   "skills": {
     "agent-browser__skillhub": {
       "categories": [
@@ -111,6 +146,34 @@
       "version": "0.2.9",
       "version_source": "sidecar"
     },
+    "api-and-interface-design": {
+      "categories": [
+        "architecture",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "f4910371680fc336b77f5b5fd0ac8bcd923774cf8225e8d36853fc4d7cd40982",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "设计稳定的 API、模块边界与公共接口。",
+      "source_path": "skills/api-and-interface-design",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "API设计",
+        "api-design",
+        "interface",
+        "接口设计"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/api-and-interface-design",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/api-and-interface-design",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
     "apple-design": {
       "categories": [
         "frontend",
@@ -135,6 +198,33 @@
       "content_hash": "9f1056903cd4e354ded05c221a20f852057e00c3aad52a617c440931f1bfb581",
       "version": "1.0.0",
       "version_source": "metadata"
+    },
+    "audit-context-building": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "3e0d925cae80983fcce11ddb880b5c0673bbfd65c2d44f623afef9f2f2d7795f",
+      "installed_at": "2026-12-17",
+      "license": "CC-BY-SA-4.0",
+      "license_source": "repo LICENSE",
+      "notes": "审计前理解代码：每个函数的假设与保证、进入 bug 搜寻前建立上下文。",
+      "source_path": "plugins/audit-context-building/skills/audit-context-building",
+      "source_repo": "https://github.com/trailofbits/skills",
+      "source_revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "tags": [
+        "audit",
+        "context",
+        "threat-model",
+        "安全审计"
+      ],
+      "upstream": {
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "path": "plugins/audit-context-building/skills/audit-context-building",
+        "ref": "https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/audit-context-building/skills/audit-context-building",
+        "repo": "https://github.com/trailofbits/skills",
+        "type": "git"
+      }
     },
     "autoglm-browser-agent": {
       "categories": [
@@ -172,6 +262,90 @@
       ],
       "categories_auto": false,
       "content_hash": "e56cd9dea1fa26a04d940306f93bbf3aab0f8f3f6d5851da5d0d3c4bec5c4568"
+    },
+    "code-review-and-quality": {
+      "categories": [
+        "software-engineering",
+        "testing"
+      ],
+      "categories_auto": false,
+      "content_hash": "21017e3337407e60745f06a46cba03dacd0dc17e9d35aec3b6381ffcbb23f206",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "五维代码审查与合并质量门槛（正确性/可读性/架构/安全/性能）。",
+      "source_path": "skills/code-review-and-quality",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "code-review",
+        "quality",
+        "代码审查",
+        "审查"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/code-review-and-quality",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-review-and-quality",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "code-simplification": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "edb5c3277eb92d48139c7bb8aa85ff2fbeda29a25b1aef140385969501cb2b55",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "在行为不变前提下简化代码：复杂度高、难读但能跑时用。",
+      "source_path": "skills/code-simplification",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "code-quality",
+        "refactoring",
+        "simplify",
+        "重构"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/code-simplification",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/code-simplification",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "codebase-design": {
+      "categories": [
+        "architecture",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "e45d97b6b70b3b9266e517585e01133b9103ab05d6cfacad12e7e2bbd3b1608b",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "深模块设计的共享词汇：模块/接口/深度/接缝，用于设计或评审模块接口。",
+      "source_path": "skills/engineering/codebase-design",
+      "source_repo": "https://github.com/mattpocock/skills",
+      "source_revision": "58a9c78923dc201690c7e39e61d7bde3f393cb5c",
+      "tags": [
+        "architecture",
+        "deep-modules",
+        "module",
+        "架构",
+        "系统设计"
+      ],
+      "upstream": {
+        "commit": "58a9c78923dc201690c7e39e61d7bde3f393cb5c",
+        "path": "skills/engineering/codebase-design",
+        "ref": "https://github.com/mattpocock/skills/tree/58a9c78923dc201690c7e39e61d7bde3f393cb5c/skills/engineering/codebase-design",
+        "repo": "https://github.com/mattpocock/skills",
+        "type": "git"
+      }
     },
     "computer-operator": {
       "categories": [
@@ -226,6 +400,33 @@
       "version": "0.1.1",
       "version_source": "frontmatter"
     },
+    "context-engineering": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "cd93c70b877004d5c93457b8f01d52d1633eb01e9075a560ba70f34cf5bdeaeb",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "整理会话上下文：开始新任务、输出质量下降或切换模型时用。",
+      "source_path": "skills/context-engineering",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "context-engineering",
+        "prompt",
+        "session",
+        "上下文管理"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/context-engineering",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/context-engineering",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
     "create-skill": {
       "categories": [
         "core-orchestration",
@@ -265,6 +466,62 @@
       "version": "1.2.4",
       "version_source": "metadata"
     },
+    "differential-review": {
+      "categories": [
+        "security",
+        "testing"
+      ],
+      "categories_auto": false,
+      "content_hash": "c9691542150ddee35427c7f8e2c8eabe65f1c6b452cb2d5462f17f0bd1fd5a2b",
+      "installed_at": "2026-12-17",
+      "license": "CC-BY-SA-4.0",
+      "license_source": "repo LICENSE",
+      "notes": "面向安全差异审查的代码变更评审，按代码规模自适应深度。",
+      "source_path": "plugins/differential-review/skills/differential-review",
+      "source_repo": "https://github.com/trailofbits/skills",
+      "source_revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "tags": [
+        "code-review",
+        "differential-review",
+        "security",
+        "安全审计"
+      ],
+      "upstream": {
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "path": "plugins/differential-review/skills/differential-review",
+        "ref": "https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/differential-review/skills/differential-review",
+        "repo": "https://github.com/trailofbits/skills",
+        "type": "git"
+      }
+    },
+    "documentation-and-adrs": {
+      "categories": [
+        "architecture",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "86734fd98b00f4aaa6eafb7f6aa292cccc7dce9dcf4a797b2ec5cefce167db5d",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "记架构决策（ADR）与文档；检测文档是否已与代码漂移。",
+      "source_path": "skills/documentation-and-adrs",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "ADR",
+        "architecture-decision",
+        "documentation",
+        "文档"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/documentation-and-adrs",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/documentation-and-adrs",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
     "docx": {
       "categories": [
         "software-engineering"
@@ -275,6 +532,34 @@
       "license_source": "frontmatter",
       "version": "2.0.0",
       "version_source": "frontmatter"
+    },
+    "domain-modeling": {
+      "categories": [
+        "architecture",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "eaa7ef63b6001346afc32eae110f9ddff335c4a95f1c7b95bff2f87f875ebce3",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "建立并打磨项目的领域模型与术语表（GLOSSARY.md）。",
+      "source_path": "skills/engineering/domain-modeling",
+      "source_repo": "https://github.com/mattpocock/skills",
+      "source_revision": "58a9c78923dc201690c7e39e61d7bde3f393cb5c",
+      "tags": [
+        "DDD",
+        "domain-modeling",
+        "glossary",
+        "领域建模"
+      ],
+      "upstream": {
+        "commit": "58a9c78923dc201690c7e39e61d7bde3f393cb5c",
+        "path": "skills/engineering/domain-modeling",
+        "ref": "https://github.com/mattpocock/skills/tree/58a9c78923dc201690c7e39e61d7bde3f393cb5c/skills/engineering/domain-modeling",
+        "repo": "https://github.com/mattpocock/skills",
+        "type": "git"
+      }
     },
     "douyin-open-cli": {
       "categories": [
@@ -293,6 +578,35 @@
       "version": "2.3.0",
       "version_source": "metadata"
     },
+    "experimental-design": {
+      "categories": [
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "71d31a85a7ab5c6a80307e4b6a73b8fa765a74e90de16aac4be182ca5192e3c2",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "实验/研究设计：随机化、区组、样本量与设计类型。",
+      "scope": "project-only",
+      "source_path": "skills/experimental-design",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "experimental-design",
+        "实验设计",
+        "研究"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/experimental-design",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/experimental-design",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.5",
+      "version_source": "metadata"
+    },
     "find-skills": {
       "categories": [
         "core-orchestration"
@@ -300,6 +614,34 @@
       "categories_auto": false,
       "content_hash": "0beb7471a595ddd72c917f81361c8f9472f6758578b25655f2c7becb95494468",
       "tags": []
+    },
+    "git-workflow-and-versioning": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "00cc8b12bf4c733bdb238861d03edaebd7bd83b78b28008eeabcbd2a030beda1",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "git 工作流与版本管理规范：提交、分支、冲突解决。",
+      "source_path": "skills/git-workflow-and-versioning",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "git",
+        "versioning",
+        "workflow",
+        "分支",
+        "版本管理"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/git-workflow-and-versioning",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/git-workflow-and-versioning",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
     },
     "grill-me": {
       "categories": [
@@ -411,6 +753,120 @@
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
+    "hf-cli": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "126d00eaad24e4fcfff571953791f7953963dc1f563a8af35c30b9313c594507",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "repo LICENSE",
+      "notes": "Hugging Face Hub CLI 使用（下载/上传模型、数据集、Spaces）。",
+      "scope": "project-only",
+      "source_path": "skills/hf-cli",
+      "source_repo": "https://github.com/huggingface/skills",
+      "source_revision": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+      "tags": [
+        "cli",
+        "hf",
+        "huggingface",
+        "models"
+      ],
+      "upstream": {
+        "commit": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+        "path": "skills/hf-cli",
+        "ref": "https://github.com/huggingface/skills/tree/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/hf-cli",
+        "repo": "https://github.com/huggingface/skills",
+        "type": "git"
+      }
+    },
+    "hf-mem": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "466a8a7a0210ab7eaa5371377a2536839deb2fdfe2640e3a86c5d687a729bb26",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "repo LICENSE",
+      "notes": "估算 Hugging Face 模型的 GPU 显存需求与部署可行性。",
+      "scope": "project-only",
+      "source_path": "skills/hf-mem",
+      "source_repo": "https://github.com/huggingface/skills",
+      "source_revision": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+      "tags": [
+        "GPU",
+        "huggingface",
+        "memory",
+        "显存"
+      ],
+      "upstream": {
+        "commit": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+        "path": "skills/hf-mem",
+        "ref": "https://github.com/huggingface/skills/tree/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/hf-mem",
+        "repo": "https://github.com/huggingface/skills",
+        "type": "git"
+      }
+    },
+    "huggingface-papers": {
+      "categories": [
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "6c24183201da541bd538335144358df022fd9cfc6bb334b3f9f312dbd2a0899c",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "repo LICENSE",
+      "notes": "查阅 Hugging Face 论文页与论文 API（元数据/引用）。",
+      "scope": "project-only",
+      "source_path": "skills/huggingface-papers",
+      "source_repo": "https://github.com/huggingface/skills",
+      "source_revision": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+      "tags": [
+        "huggingface",
+        "papers",
+        "research",
+        "论文"
+      ],
+      "upstream": {
+        "commit": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+        "path": "skills/huggingface-papers",
+        "ref": "https://github.com/huggingface/skills/tree/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/huggingface-papers",
+        "repo": "https://github.com/huggingface/skills",
+        "type": "git"
+      }
+    },
+    "huggingface-vision-trainer": {
+      "categories": [
+        "ai-ml",
+        "computer-vision"
+      ],
+      "categories_auto": false,
+      "content_hash": "1e46d1759d25064316eeed774a3c24231a06844b08ec329d105e2fe49b67c708",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "repo LICENSE",
+      "notes": "训练/微调视觉模型（D-FINE/RT-DETR/YOLOS 等目标检测、图像分类）。",
+      "scope": "project-only",
+      "source_path": "skills/huggingface-vision-trainer",
+      "source_repo": "https://github.com/huggingface/skills",
+      "source_revision": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+      "tags": [
+        "CV",
+        "classification",
+        "object-detection",
+        "transformers",
+        "视觉训练"
+      ],
+      "upstream": {
+        "commit": "b6c2970abe68217cdca8236c92c1cb82cbb1b0c7",
+        "path": "skills/huggingface-vision-trainer",
+        "ref": "https://github.com/huggingface/skills/tree/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/huggingface-vision-trainer",
+        "repo": "https://github.com/huggingface/skills",
+        "type": "git"
+      }
+    },
     "install-skill-dependency": {
       "categories": [
         "debugging",
@@ -420,6 +876,35 @@
       "content_hash": "149fb8a06279be5331e67af46d3f9b40529c987403ac31752019e9df7616c649",
       "version": "1.0.0",
       "version_source": "frontmatter"
+    },
+    "jupyter-notebook": {
+      "categories": [
+        "ai-ml",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "4f9d1c55d5985b64cdecbe76179cddaa7c9351c9943663a353ada3e8daab6b0e",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "per-skill LICENSE.txt",
+      "notes": "创建/编辑 Jupyter 笔记本用于实验、探索与分析。",
+      "scope": "project-only",
+      "source_path": "skills/.curated/jupyter-notebook",
+      "source_repo": "https://github.com/openai/skills",
+      "source_revision": "49f948faa9258a0c61caceaf225e179651397431",
+      "tags": [
+        "jupyter",
+        "notebook",
+        "python",
+        "实验"
+      ],
+      "upstream": {
+        "commit": "49f948faa9258a0c61caceaf225e179651397431",
+        "path": "skills/.curated/jupyter-notebook",
+        "ref": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/jupyter-notebook",
+        "repo": "https://github.com/openai/skills",
+        "type": "git"
+      }
     },
     "magic-hand-windows": {
       "categories": [
@@ -445,6 +930,65 @@
         "type": "git"
       },
       "upstream_source": "install-db"
+    },
+    "matplotlib": {
+      "categories": [
+        "mathematics",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "199b6582e6b06d69dbf24c012df53e3b28b099c7238a089398c0a955d7ed7f38",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "Matplotlib 绘图库：精细控制图表元素。",
+      "scope": "project-only",
+      "source_path": "skills/matplotlib",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "matplotlib",
+        "python",
+        "图表",
+        "绘图"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/matplotlib",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/matplotlib",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.4",
+      "version_source": "metadata"
+    },
+    "mcp-builder": {
+      "categories": [
+        "ai-ml",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "1eef5d2771a3be62db8f72c0bf135210938f06f29497d3ffd544b3eaa10d463e",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "per-skill LICENSE.txt",
+      "notes": "构建高质量 MCP 服务器的指南。",
+      "source_path": "skills/mcp-builder",
+      "source_repo": "https://github.com/anthropics/skills",
+      "source_revision": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "tags": [
+        "MCP",
+        "api",
+        "mcp-builder",
+        "工具开发"
+      ],
+      "upstream": {
+        "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+        "path": "skills/mcp-builder",
+        "ref": "https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/mcp-builder",
+        "repo": "https://github.com/anthropics/skills",
+        "type": "git"
+      }
     },
     "meshy-3d-generation": {
       "categories": [
@@ -574,6 +1118,62 @@
       "version": "1.0.1",
       "version_source": "frontmatter"
     },
+    "performance-optimization": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "b78d1938e9e5f14d947506dac4e28911ff9a199ac6279aa7ec0d3ac6d1c2f30c",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "前后端、查询与数据库性能分析与优化。",
+      "source_path": "skills/performance-optimization",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "performance",
+        "profiling",
+        "性能",
+        "性能优化"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/performance-optimization",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/performance-optimization",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "planning-and-task-breakdown": {
+      "categories": [
+        "core-orchestration",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "030e35b6853e56638ae44d1a9747ae6eb2125d20c4a080d3a7ec20f51c816494",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "把规格或需求拆成有依赖顺序、可独立执行的任务。",
+      "source_path": "skills/planning-and-task-breakdown",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "decomposition",
+        "planning",
+        "task-breakdown",
+        "任务分解",
+        "计划"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/planning-and-task-breakdown",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/planning-and-task-breakdown",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
     "plugin-creator": {
       "categories": [
         "software-engineering"
@@ -603,6 +1203,36 @@
       "version": "2.0.0",
       "version_source": "frontmatter"
     },
+    "pytorch-lightning": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "4a44b1afa93f3fb0a20b514de6aac56a9d0903ed8171a0fa06381733beaedc54",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "PyTorch Lightning 训练代码组织（LightningModule/Trainer）。",
+      "scope": "project-only",
+      "source_path": "skills/pytorch-lightning",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "lightning",
+        "pytorch",
+        "training",
+        "深度学习"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/pytorch-lightning",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/pytorch-lightning",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.4",
+      "version_source": "metadata"
+    },
     "qoderwork-guidance": {
       "categories": [
         "software-engineering"
@@ -611,6 +1241,33 @@
       "content_hash": "84625e489becab38dd1c83f7662c569ad40185bc5d499de1a41710d5b23bfce6",
       "version": "1.0.4",
       "version_source": "frontmatter"
+    },
+    "receiving-code-review": {
+      "categories": [
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "aa2789598b7195727c2a4d278e184ef69b93697f8e5abcb815b322161c7b9a31",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "如何接收和处理代码审查反馈：先验证再实施，不盲从也不敷衍。",
+      "source_path": "skills/receiving-code-review",
+      "source_repo": "https://github.com/obra/superpowers",
+      "source_revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "tags": [
+        "code-review",
+        "review",
+        "代码审查",
+        "反馈"
+      ],
+      "upstream": {
+        "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "path": "skills/receiving-code-review",
+        "ref": "https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills/receiving-code-review",
+        "repo": "https://github.com/obra/superpowers",
+        "type": "git"
+      }
     },
     "rive": {
       "categories": [
@@ -650,6 +1307,180 @@
       "version": "1.0.0",
       "version_source": "metadata"
     },
+    "scientific-critical-thinking": {
+      "categories": [
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "485c2323dd20a74309a600324d1dc508856759b59d35431e691d6b8468f022cf",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "评估科学主张与证据质量：设计效度、偏差、混杂。",
+      "scope": "project-only",
+      "source_path": "skills/scientific-critical-thinking",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "evidence",
+        "批判性思维",
+        "科学评估"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/scientific-critical-thinking",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/scientific-critical-thinking",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.5",
+      "version_source": "metadata"
+    },
+    "scientific-visualization": {
+      "categories": [
+        "mathematics",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "4d35a8cbe8e1c8bd707e37a3b0bc3deb4e8db14c71ad53e34723cc9f54787966",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "出版级科学图表设计与审计（Matplotlib/Seaborn/Plotly）。",
+      "scope": "project-only",
+      "source_path": "skills/scientific-visualization",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "matplotlib",
+        "plotly",
+        "seaborn",
+        "科学可视化",
+        "论文插图"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/scientific-visualization",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/scientific-visualization",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.4",
+      "version_source": "metadata"
+    },
+    "scikit-learn": {
+      "categories": [
+        "ai-ml",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "f344df0aa0f8878ddf5106591d1ffff663fbdfe2aa682c3ea2a582481c1944fc",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "scikit-learn 监督/无监督学习与模型评估。",
+      "scope": "project-only",
+      "source_path": "skills/scikit-learn",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "python",
+        "scikit-learn",
+        "sklearn",
+        "机器学习"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/scikit-learn",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/scikit-learn",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.5",
+      "version_source": "metadata"
+    },
+    "security-and-hardening": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "cdd2941502cba51e5556ca416ce18c8bd89e940459fb1dfeee571eedfc373a25",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "输入处理与安全加固指引：审计输入处理器、处理用户输入、上生产前。",
+      "source_path": "skills/security-and-hardening",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "hardening",
+        "owasp",
+        "security",
+        "加固",
+        "安全"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/security-and-hardening",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/security-and-hardening",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "security-best-practices": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "e34264b1ef2fb1fd598bde98f9f523afbced6d3bb463c8f3f4bb971d9e350711",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "per-skill LICENSE.txt",
+      "notes": "语言/框架特定的安全最佳实践审查。",
+      "source_path": "skills/.curated/security-best-practices",
+      "source_repo": "https://github.com/openai/skills",
+      "source_revision": "49f948faa9258a0c61caceaf225e179651397431",
+      "tags": [
+        "best-practices",
+        "review",
+        "security",
+        "安全"
+      ],
+      "upstream": {
+        "commit": "49f948faa9258a0c61caceaf225e179651397431",
+        "path": "skills/.curated/security-best-practices",
+        "ref": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/security-best-practices",
+        "repo": "https://github.com/openai/skills",
+        "type": "git"
+      }
+    },
+    "security-threat-model": {
+      "categories": [
+        "architecture",
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "dc4303ea1c8ca0b11623ddd0cfa1764c5eba7c27455b71c0843f94f44732211b",
+      "installed_at": "2026-12-17",
+      "license": "Apache-2.0",
+      "license_source": "per-skill LICENSE.txt",
+      "notes": "基于仓库的威胁建模：信任边界、资产、攻击能力与滥用路径。",
+      "source_path": "skills/.curated/security-threat-model",
+      "source_repo": "https://github.com/openai/skills",
+      "source_revision": "49f948faa9258a0c61caceaf225e179651397431",
+      "tags": [
+        "security",
+        "threat-model",
+        "威胁建模"
+      ],
+      "upstream": {
+        "commit": "49f948faa9258a0c61caceaf225e179651397431",
+        "path": "skills/.curated/security-threat-model",
+        "ref": "https://github.com/openai/skills/tree/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/security-threat-model",
+        "repo": "https://github.com/openai/skills",
+        "type": "git"
+      }
+    },
     "senior-developer__skillhub": {
       "categories": [
         "software-engineering",
@@ -671,6 +1502,497 @@
       "categories_auto": false,
       "content_hash": "ddf42ba4847b039c64fbfa5358995aa72b6f1ec07f327c338381ba342484b936"
     },
+    "sharp-edges": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "3602781e34b6fd6f70e209fbcb469c2356a7aa7edf97766c04bb033d7c90a1a5",
+      "installed_at": "2026-12-17",
+      "license": "CC-BY-SA-4.0",
+      "license_source": "repo LICENSE",
+      "notes": "识别易误用的 API、危险配置与可导致安全误用的设计。",
+      "source_path": "plugins/sharp-edges/skills/sharp-edges",
+      "source_repo": "https://github.com/trailofbits/skills",
+      "source_revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "tags": [
+        "api-design",
+        "footgun",
+        "sharp-edges",
+        "安全审计"
+      ],
+      "upstream": {
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "path": "plugins/sharp-edges/skills/sharp-edges",
+        "ref": "https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/sharp-edges/skills/sharp-edges",
+        "repo": "https://github.com/trailofbits/skills",
+        "type": "git"
+      }
+    },
+    "spec-driven-development": {
+      "categories": [
+        "architecture",
+        "software-engineering"
+      ],
+      "categories_auto": false,
+      "content_hash": "08570ea81548e8b098b2b68086016f1bfe05a3d6c684e4e0c941f44160abd113",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "在写代码前先写规格：需求不清或较大改动时先产出一份可评审的规格。",
+      "source_path": "skills/spec-driven-development",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "planning",
+        "requirements",
+        "spec",
+        "技术方案",
+        "需求分析"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/spec-driven-development",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/spec-driven-development",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "statistical-analysis": {
+      "categories": [
+        "mathematics",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "e5a76e97e7fe5897c27ef87e1546466ecefc9ce589da252e730b503bc92c7c59",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "统计检验选择、假设检查、效应量与功效分析。",
+      "scope": "project-only",
+      "source_path": "skills/statistical-analysis",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "stats",
+        "假设检验",
+        "统计",
+        "统计分析"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/statistical-analysis",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/statistical-analysis",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "2.0",
+      "version_source": "metadata"
+    },
+    "statistical-power": {
+      "categories": [
+        "mathematics",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "12a99c5c87908addb21c0d5c1c62c92ad6c95e5f6e5bfdd8d54d36ec5633b91a",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "样本量与统计功效计算，研究规划阶段使用。",
+      "scope": "project-only",
+      "source_path": "skills/statistical-power",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "power",
+        "statistics",
+        "样本量",
+        "统计功效"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/statistical-power",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/statistical-power",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.3",
+      "version_source": "metadata"
+    },
+    "supply-chain-risk-auditor": {
+      "categories": [
+        "security"
+      ],
+      "categories_auto": false,
+      "content_hash": "1976721ca9d52033cc38e7cd0d842da659a516187fbf55eb5b33f08474bd1189",
+      "installed_at": "2026-12-17",
+      "license": "CC-BY-SA-4.0",
+      "license_source": "repo LICENSE",
+      "notes": "审计依赖的供应链风险：直接依赖的版本匹配公告与可疑包。",
+      "source_path": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor",
+      "source_repo": "https://github.com/trailofbits/skills",
+      "source_revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "tags": [
+        "audit",
+        "dependency",
+        "supply-chain",
+        "供应链安全"
+      ],
+      "upstream": {
+        "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+        "path": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor",
+        "ref": "https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor",
+        "repo": "https://github.com/trailofbits/skills",
+        "type": "git"
+      }
+    },
+    "systematic-debugging": {
+      "categories": [
+        "debugging"
+      ],
+      "categories_auto": false,
+      "content_hash": "5b3f148665b50dd43b2ec4798d844c6b531bb9cbab77c4d1af25bba3de3d0aa9",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "系统化调试：先找根因再修，四阶段流程；遇任何 bug/测试失败时用。",
+      "source_path": "skills/systematic-debugging",
+      "source_repo": "https://github.com/obra/superpowers",
+      "source_revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "tags": [
+        "debugging",
+        "root-cause",
+        "系统化",
+        "调试"
+      ],
+      "upstream": {
+        "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "path": "skills/systematic-debugging",
+        "ref": "https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills/systematic-debugging",
+        "repo": "https://github.com/obra/superpowers",
+        "type": "git"
+      }
+    },
+    "test-driven-development": {
+      "categories": [
+        "software-engineering",
+        "testing"
+      ],
+      "categories_auto": false,
+      "content_hash": "9b1091e90617a7b95d52b711509ee194ff1db7161af1b5df14797e2ed0a4983e",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "红-绿-重构循环：先写失败测试再实现，覆盖新功能、修 bug、改行为。",
+      "source_path": "skills/test-driven-development",
+      "source_repo": "https://github.com/addyosmani/agent-skills",
+      "source_revision": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "tags": [
+        "TDD",
+        "red-green-refactor",
+        "test-driven",
+        "测试"
+      ],
+      "upstream": {
+        "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+        "path": "skills/test-driven-development",
+        "ref": "https://github.com/addyosmani/agent-skills/tree/57d90c8b288b6d87787e6451f24af6e095ef4488/skills/test-driven-development",
+        "repo": "https://github.com/addyosmani/agent-skills",
+        "type": "git"
+      }
+    },
+    "threejs-animation": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "f03df5355f3e248c16e20c84a34075a6eed110b3ea3830e8bceda762dac9ef96",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js 动画片段、骨骼动画与滚动时间线。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-animation",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "animation",
+        "three.js",
+        "关键帧",
+        "骨骼动画"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-animation",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-animation",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-debugging": {
+      "categories": [
+        "3d-rendering",
+        "debugging"
+      ],
+      "categories_auto": false,
+      "content_hash": "16390cd5dc2867cca31bd51bdcac6d98232df6e744efb71ce93d1f7e76747e8f",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "诊断 Three.js 黑屏、丢模型、颜色错误、闪烁、拾取错误与上下文丢失。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-debugging",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "context-loss",
+        "debugging",
+        "three.js",
+        "黑屏"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-debugging",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-debugging",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-geometry": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "63c2af91c23fb287e8fc4af1af0b4143bd80c7a7b05330f92b5e9f56eb67c3b3",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js 几何体选择与 BufferGeometry/InstancedMesh 使用。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-geometry",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "buffergeometry",
+        "geometry",
+        "instancedmesh",
+        "three.js"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-geometry",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-geometry",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-materials": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "5b58ecf309dbd6fec0fb236f7c45165ffd79023f966f8da8be35732602c60293",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js PBR 材质、贴图与颜色管理。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-materials",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "materials",
+        "pbr",
+        "texture",
+        "three.js"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-materials",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-materials",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-performance": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "83fbbdef8acf2bfedad5f7f699eea288f70e45e0fef5041172ef068ffc0cb463",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js 帧时间、着色器编译卡顿、draw call 与 GPU 负载优化。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-performance",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "draw-calls",
+        "performance",
+        "three.js",
+        "帧率"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-performance",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-performance",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-r3f": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "793acf3d9a37734be46c3e5cd21670f39bb49c04f679377e53d1c65448fe40c3",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "React Three Fiber 场景构建与生命周期。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-r3f",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "r3f",
+        "react",
+        "react-three-fiber",
+        "three.js"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-r3f",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-r3f",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-scene": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "befda40480afcaf22831f6367e395e1b66119c8289abd5c1da63b67942671229",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js 场景层级、相机取景、坐标变换与渲染器生命周期。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-scene",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "camera",
+        "scene",
+        "three.js",
+        "坐标变换"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-scene",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-scene",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-shaders": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "721a171dd97d28da768902ad4d1137eb18c0a4e85b4662a2015b5a6362a2509a",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js GLSL 着色器与自定义材质效果。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-shaders",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "glsl",
+        "shaders",
+        "three.js",
+        "uniforms"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-shaders",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-shaders",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-web": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "abbcb752c623193e0c751655d173783d957252e3f77c14f812240883357a138f",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js 完整 Web 3D 体验的规划与实现入口。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-web",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "3D",
+        "three.js",
+        "webgl",
+        "webgpu",
+        "三维"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-web",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-web",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
+    "threejs-webgpu": {
+      "categories": [
+        "3d-rendering",
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "80e30d582fb1b53a210bf32d7a28d0204309c9b9d8b270d60071e13715fd335d",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "Three.js WebGPURenderer、TSL 节点材质与 WebGPU 迁移。",
+      "scope": "project-only",
+      "source_path": "skills/threejs-webgpu",
+      "source_repo": "https://github.com/cesartevisual/threejs-skills",
+      "source_revision": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+      "tags": [
+        "gpu",
+        "three.js",
+        "tsl",
+        "webgpu"
+      ],
+      "upstream": {
+        "commit": "b7d31cb4a05806ace4143fb33f840e51fc871827",
+        "path": "skills/threejs-webgpu",
+        "ref": "https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills/threejs-webgpu",
+        "repo": "https://github.com/cesartevisual/threejs-skills",
+        "type": "git"
+      }
+    },
     "toolhub": {
       "categories": [
         "core-orchestration",
@@ -680,6 +2002,67 @@
       "content_hash": "f41abcda5c4c280dcf3884508e57f9306a14cbdf90f48c525a099c820c848cd1",
       "tags": []
     },
+    "transformers": {
+      "categories": [
+        "ai-ml"
+      ],
+      "categories_auto": false,
+      "content_hash": "a91dc2cefb42ce779badfe6f05d77752c2e79f0cc1c0e96be9a71de16710d358",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "Hugging Face Transformers 模型加载、pipeline 推理与 Trainer 微调。",
+      "scope": "project-only",
+      "source_path": "skills/transformers",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "huggingface",
+        "trainer",
+        "transformers",
+        "模型推理"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/transformers",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/transformers",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.5",
+      "version_source": "metadata"
+    },
+    "uncertainty-and-units": {
+      "categories": [
+        "mathematics",
+        "scientific-research"
+      ],
+      "categories_auto": false,
+      "content_hash": "3754a371fadeab14aa1811e3a64a938668d82139741ce5810ff1c4d0f9d3d933",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE.md",
+      "notes": "物理单位与测量不确定度传播（pint/uncertainties）。",
+      "scope": "project-only",
+      "source_path": "skills/uncertainty-and-units",
+      "source_repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "source_revision": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+      "tags": [
+        "pint",
+        "units",
+        "不确定度",
+        "误差分析"
+      ],
+      "upstream": {
+        "commit": "157fc7be3a4b6784821be0b58fa19d69b26990e0",
+        "path": "skills/uncertainty-and-units",
+        "ref": "https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0/skills/uncertainty-and-units",
+        "repo": "https://github.com/K-Dense-AI/scientific-agent-skills",
+        "type": "git"
+      },
+      "version": "1.3",
+      "version_source": "metadata"
+    },
     "unslop": {
       "categories": [
         "frontend"
@@ -688,6 +2071,93 @@
       "content_hash": "9abf88c2059f18e6fd24bc6178de783de85242991e03d55b587250ccdf7da9e8",
       "license": "CC-BY-4.0",
       "license_source": "frontmatter"
+    },
+    "vercel-composition-patterns": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "28ca16fc27133912dce370e805249dd92904ba8e7ebc7c80783c3ff1fc5b1260",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo README (MIT)",
+      "notes": "React 组件组合模式（compound components、context、组合 API）。",
+      "source_path": "skills/composition-patterns",
+      "source_repo": "https://github.com/vercel-labs/agent-skills",
+      "source_revision": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "tags": [
+        "composition",
+        "react",
+        "vercel",
+        "组件设计"
+      ],
+      "upstream": {
+        "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "path": "skills/composition-patterns",
+        "ref": "https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/composition-patterns",
+        "repo": "https://github.com/vercel-labs/agent-skills",
+        "type": "git"
+      },
+      "version": "1.0.0",
+      "version_source": "metadata"
+    },
+    "vercel-react-best-practices": {
+      "categories": [
+        "frontend"
+      ],
+      "categories_auto": false,
+      "content_hash": "b0b068f2d2de3b250b038fdb78b3dba6b72db7dc386de30e9470aa9c202c4fcc",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo README (MIT)",
+      "notes": "Vercel 工程团队的 React/Next.js 性能与最佳实践。",
+      "source_path": "skills/react-best-practices",
+      "source_repo": "https://github.com/vercel-labs/agent-skills",
+      "source_revision": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "tags": [
+        "nextjs",
+        "performance",
+        "react",
+        "vercel",
+        "前端"
+      ],
+      "upstream": {
+        "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "path": "skills/react-best-practices",
+        "ref": "https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-best-practices",
+        "repo": "https://github.com/vercel-labs/agent-skills",
+        "type": "git"
+      },
+      "version": "1.0.0",
+      "version_source": "metadata"
+    },
+    "verification-before-completion": {
+      "categories": [
+        "software-engineering",
+        "testing"
+      ],
+      "categories_auto": false,
+      "content_hash": "c6222f5e7afc9371102d7f4064c94d416bb12eec22fe3c06d36ce3e5baf25acf",
+      "installed_at": "2026-12-17",
+      "license": "MIT",
+      "license_source": "repo LICENSE",
+      "notes": "声称完成前必须跑验证命令并附证据；与交付闸门互补。",
+      "source_path": "skills/verification-before-completion",
+      "source_repo": "https://github.com/obra/superpowers",
+      "source_revision": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "tags": [
+        "evidence",
+        "verification",
+        "交付",
+        "验证"
+      ],
+      "upstream": {
+        "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "path": "skills/verification-before-completion",
+        "ref": "https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195/skills/verification-before-completion",
+        "repo": "https://github.com/obra/superpowers",
+        "type": "git"
+      }
     },
     "video-screen-chromakey": {
       "categories": [
@@ -740,6 +2210,6 @@
       "version_source": "frontmatter"
     }
   },
-  "updated": "2026-12-16 23:07:05",
+  "updated": "2026-12-17 21:30:04",
   "version": 1
 }

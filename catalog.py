@@ -576,6 +576,9 @@ def _split_inline_list(inner: str) -> list[str]:
     return [_scalar(x) for x in out if _scalar(x)]
 
 
+_RE_YAML_KEY = re.compile(r"^[A-Za-z_][\w.-]*\s*:")
+
+
 def _indent_of(line: str) -> int:
     return len(line) - len(line.lstrip())
 
@@ -650,7 +653,11 @@ def _parse_yaml_block(lines: list[str], indent: int = 0) -> dict:
                         items[-1] = f"{items[-1]} {_scalar(t)}".strip()
                 out[key] = [x for x in items if x]
             elif sub:
-                out[key] = _parse_yaml_block(sub, indent=cur + 1)
+                # 缩进块：可能是嵌套映射，也可能是跨行的纯文本标量（如 description: 换行后写正文）
+                if any(_RE_YAML_KEY.match(s.lstrip()) for s in sub):
+                    out[key] = _parse_yaml_block(sub, indent=cur + 1)
+                else:
+                    out[key] = " ".join(s.strip() for s in sub if s.strip())
             else:
                 out[key] = ""
             i = j
@@ -663,6 +670,20 @@ def _parse_yaml_block(lines: list[str], indent: int = 0) -> dict:
 
         out[key] = _scalar(val)
         i += 1
+        # 跨行纯文本值：后续缩进行若不是列表/映射，按 YAML 规则算同一标量的续行
+        if isinstance(out[key], str):
+            cont: list[str] = []
+            while i < len(lines):
+                nxt = lines[i]
+                if not nxt.strip() or _indent_of(nxt) <= cur:
+                    break
+                t = nxt.strip()
+                if t.startswith("- ") or _RE_YAML_KEY.match(t):
+                    break
+                cont.append(t)
+                i += 1
+            if cont:
+                out[key] = (out[key] + " " + " ".join(cont)).strip()
     return out
 
 
@@ -819,7 +840,7 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
                 fm.get("description_en"), fm.get("summary")) or ""
     desc = str(desc).strip()
 
-    version = pick(fm.get("version"), nested.get("version"), side.get("version"))
+    version = pick(fm.get("version"), nested.get("version"), side.get("version"), cat.get("version"))
     tags = _as_list(pick(fm.get("tags"), nested.get("tags"), side.get("tags"))) or _as_list(cat.get("tags"))
     cats = _as_list(cat.get("categories"))
 
@@ -843,7 +864,8 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
         "description": desc,
         "summary": pick(fm.get("summary"), nested.get("summary")),
         "version": str(version) if version else None,
-        "license": pick(fm.get("license"), nested.get("license"), side.get("license")),
+        "license": pick(fm.get("license"), nested.get("license"), side.get("license"), cat.get("license")),
+        "license_verified": bool(cat.get("license")),
         "tags": tags,
         "categories": cats,
         "categories_auto": bool(cat.get("categories_auto")),
@@ -864,7 +886,8 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
                         "sidecar" if side.get("version") else "unknown"),
             "license": ("frontmatter" if fm.get("license") else
                         "metadata" if nested.get("license") else
-                        "sidecar" if side.get("license") else "unknown"),
+                        "sidecar" if side.get("license") else
+                        "catalog" if cat.get("license") else "unknown"),
             "upstream": ("catalog" if cat.get("upstream") else
                          "frontmatter" if (fm.get("github") or fm.get("homepage")) else
                          "sidecar" if side.get("canonicalName") else

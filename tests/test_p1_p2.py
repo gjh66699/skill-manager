@@ -231,5 +231,29 @@ class TestProtocolFieldsPresent(unittest.TestCase):
         self.assertFalse(res["ok"])
 
 
+class TestFrontmatterMultiline(unittest.TestCase):
+    """frontmatter 的跨行纯文本标量（YAML 折叠标量）。
+
+    真实上游技能里有 `description:` 换行后直接写正文的写法
+    （如 vercel-labs 的 composition-patterns），解析器曾把它误当成嵌套映射。
+    """
+
+    def test_folded_plain_description(self):
+        text = ("---\nname: demo-skill\ndescription:\n  first line\n  second line\n"
+                "license: MIT\nmetadata:\n  author: x\n---\nbody\n")
+        fm, body = catalog.parse_frontmatter(text)
+        self.assertEqual(fm.get("description"), "first line second line")
+        self.assertEqual(fm.get("license"), "MIT")
+        self.assertEqual(fm.get("metadata"), {"author": "x"})
+        self.assertEqual(body, "body")
+
+    def test_continuation_after_inline_value(self):
+        text = ("---\nname: demo\ndescription: first part\n  second part\n"
+                "license: MIT\n---\n")
+        fm, _ = catalog.parse_frontmatter(text)
+        self.assertEqual(fm.get("description"), "first part second part")
+        self.assertEqual(fm.get("license"), "MIT")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
