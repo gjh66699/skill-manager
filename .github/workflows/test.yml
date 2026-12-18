@@ -55,9 +55,13 @@ jobs:
             '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hub_overview","arguments":{}}}' \
             | docker run --rm -i skills-manager:ci > /tmp/mcp-out.jsonl
           cat /tmp/mcp-out.jsonl
-          python - <<'PY'
-          import json, sys
-          msgs = {json.loads(l)['id']: json.loads(l) for l in open('/tmp/mcp-out.jsonl') if l.strip() and 'id' in json.loads(l)}
+          python -c "
+          import json
+          msgs = {}
+          for line in open('/tmp/mcp-out.jsonl'):
+              if line.strip():
+                  d = json.loads(line)
+                  if 'id' in d: msgs[d['id']] = d
           assert msgs[1]['result']['protocolVersion'] == '2025-06-18'
           assert msgs[1]['result']['serverInfo']['name'] == 'skills-manager'
           tools = msgs[2]['result']['tools']
@@ -65,4 +69,4 @@ jobs:
           overview = json.loads(msgs[3]['result']['content'][0]['text'])
           assert overview.get('中心库', {}).get('skill 数') == 1, overview
           print('OK: initialize + %d tools + hub_overview' % len(tools))
-          PY
+          "
