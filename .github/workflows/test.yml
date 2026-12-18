@@ -36,3 +36,33 @@ jobs:
 
       - name: initialize + tools/list over stdio
         run: python tests/check_handshake.py
+
+  docker:
+    name: docker image (python:3.12-slim)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t skills-manager:ci .
+
+      - name: Introspection over stdio (initialize + tools/list + hub_overview)
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1.0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"hub_overview","arguments":{}}}' \
+            | docker run --rm -i skills-manager:ci > /tmp/mcp-out.jsonl
+          cat /tmp/mcp-out.jsonl
+          python - <<'PY'
+          import json, sys
+          msgs = {json.loads(l)['id']: json.loads(l) for l in open('/tmp/mcp-out.jsonl') if l.strip() and 'id' in json.loads(l)}
+          assert msgs[1]['result']['protocolVersion'] == '2025-06-18'
+          assert msgs[1]['result']['serverInfo']['name'] == 'skills-manager'
+          tools = msgs[2]['result']['tools']
+          assert len(tools) == 59, len(tools)
+          overview = json.loads(msgs[3]['result']['content'][0]['text'])
+          assert overview.get('中心库', {}).get('skill 数') == 1, overview
+          print('OK: initialize + %d tools + hub_overview' % len(tools))
+          PY
