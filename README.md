@@ -75,7 +75,7 @@ Install once. Every agent sees it instantly.
 
 <img src="docs/mcp.png" width="100%" alt="MCP deployment matrix">
 
-**MCP server — 50 tools**
+**MCP server — 59 tools**
 
 Let your agent manage everything by itself. No dashboard needed, no HTTP service required — it imports `hub.py` directly.
 
@@ -160,7 +160,7 @@ Logical metadata — categories, tags, dependencies, upstream, versions — live
 
 ## Read-only adapter
 
-`mcp_readonly.py` exposes 18 read-only tools for coordinators and workers that
+`mcp_readonly.py` exposes 26 read-only tools for coordinators and workers that
 must not modify the library. It refuses to start if any allowlisted tool is not
 annotated `readOnlyHint`, so a later annotation change fails closed instead of
 silently opening a write path.
@@ -292,14 +292,15 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 
 - **13 个分类** — Core/Orchestration、Software Engineering、Architecture、Debugging、Testing、Security、Scientific Research、AI/ML、Computer Vision、Mathematics、Frontend、3D Rendering、Project-Specific；一个技能可有多个分类
 - **中文可搜** — 查询词经中英同义词展开匹配英文描述，并索引正文前段
-- **治理检查** — 规范校验、重复检测、依赖解析、兼容性检查
+- **治理检查** — 规范校验、重复检测、依赖/相关技能解析、兼容性检查、冲突检测、元数据覆盖度
+- **更新检测** — 本地漂移（content_hash 对比）+ 上游 GitHub commit 比对（`check_updates` / `check_upstream_updates`）
 - **项目技能配置** — 按项目声明技能集合，支持启用/禁用、依赖解析、导入导出、按目录信号推荐
 
-**MCP Server（50 个工具）**
+**MCP Server（59 个工具）**
 
 每个工具都声明了 MCP `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），
 agent 调用前就能分清哪些是查询、哪些会改磁盘且不可逆：
-**23 个只读 · 14 个破坏性 · 4 个联网 · 9 个只增不改**。
+**30 个只读 · 15 个破坏性 · 4 个联网 · 10 个只增不改**。
 
 ```bash
 python -m unittest discover -s tests -v    # 自检工具定义
@@ -354,11 +355,11 @@ python hub.py --port 8899 --central "D:\my-skills"
 }
 ```
 
-重启 agent 后就能用自然语言管理。共 50 个工具，其中 23 个只读、14 个破坏性、
-4 个联网、9 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
+重启 agent 后就能用自然语言管理。共 59 个工具，其中 30 个只读、15 个破坏性、
+4 个联网、10 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
 分清查询和不可逆写入。
 
-只要读权限的场景用只读适配器（18 个只读工具，任何写工具都不注册，
+只要读权限的场景用只读适配器（26 个只读工具，任何写工具都不注册，
 白名单工具若未标注只读则拒绝启动）：
 
 ```json

@@ -1,7 +1,7 @@
 # Skills Manager 评审简报
 
 > 用途：发给外部模型做独立评审。本文档自包含——评审方看不到这台机器，所有结论都附了实测数据。
-> 更新：2026-12-17 第三轮收尾（开源技能安装、只读适配器补齐、元数据核实、Profile 定位）
+> 更新：2026-12-17 长期维护前功能审查（搜索/更新检测/依赖/冲突/推荐/安全/UI 修复）
 > 评审对象：`catalog.py` / `mcp_server.py` / `mcp_readonly.py` / `sm_lock.py` / `agent-context-protocol`
 
 ---
@@ -29,10 +29,10 @@
 
 | 层 | 文件 | 行数 | 职责 |
 |---|---|---|---|
-| 物理层 | `hub.py` | 3157 | 扫描、junction 管理、诊断、MCP 配置同步、git 备份、HTTP 服务 |
-| 逻辑层 | `catalog.py` + `catalog.json` | 2243 | 分类、标签、依赖、上游、版本、校验、去重、冲突、兼容性、项目配置 |
+| 物理层 | `hub.py` | 3198 | 扫描、junction 管理、诊断、MCP 配置同步、git 备份、HTTP 服务 |
+| 逻辑层 | `catalog.py` + `catalog.json` | 2522 | 分类、标签、依赖、上游、版本、校验、去重、冲突、兼容性、项目配置 |
 | 锁 | `sm_lock.py` | 114 | 跨进程 + 跨线程互斥 |
-| 接口层 | `mcp_server.py`（57 工具：28 只读 / 15 破坏性 / 4 联网 / 10 只增不改）、`mcp_readonly.py`（25 只读） | 1096 / 102 | MCP stdio，零第三方依赖 |
+| 接口层 | `mcp_server.py`（59 工具：30 只读 / 15 破坏性 / 4 联网 / 10 只增不改）、`mcp_readonly.py`（26 只读） | 1126 / 104 | MCP stdio，零第三方依赖 |
 | 协作规范 | 中心库技能 `agent-context-protocol` | — | 简报、渐进加载、账本、凭据 |
 
 **明确不碰**：中心库的 `skills-manager.db` 属于另一个桌面程序，本轮只读不写。
@@ -60,7 +60,7 @@
 | 可验证回滚 | `verify_catalog_backup` 重算 sha256 比对；篡改过的快照拒绝回滚 | `test_tampered_backup_refused` |
 | 版本记录 | `revision` 每次写入递增，回滚后继续递增不回退 | `test_revision_increments` |
 | 并发保护 | `sm_lock` 跨进程文件锁 + 进程内 RLock；`save()` 检测 revision 不匹配抛 `CatalogConflict` | `test_conflict_rejected`、`test_no_lost_update`、`TestLockSharing` |
-| 只读调用链审计 | 28 个只读工具逐个调用，比对中心库/catalog/git HEAD/工作区状态快照 | `tests/test_readonly_audit.py`（5 项断言全过） |
+| 只读调用链审计 | 30 个只读工具逐个调用，比对中心库/catalog/git HEAD/工作区状态快照 | `tests/test_readonly_audit.py`（5 项断言全过） |
 
 **并发保护的一个坑**（已修）：`python hub.py` 以 `__main__` 运行，而 `catalog.py` 里
 `import hub` 会再加载一份 `hub`——同一进程两份实例。锁状态放在 `hub` 里时，两份实例各有一把，
@@ -125,13 +125,26 @@
 | 开放研究原则 | 写入 `agent-context-protocol`：Skills 是能力补充，不限制 Agent 的自主研究、算法选择、工具创造、技术决策；`required_skills` 是下限不是上限 | 中心库技能 `agent-context-protocol/SKILL.md` |
 | 归档 | `backup/skills-install-20261217/`：manifest、安装前快照、回滚脚本、50 技能归档包、变更清单；devtool-hub 本地提交，未推送；中心库未提交 | `backup/skills-install-20261217/CHANGES.md` |
 
+### 长期维护前功能审查修复（2026-12-17）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 搜索质量 | 修复两字中文整词被当成二元碎片、丢失同义词展开的问题；补充 30+ 图形/工程/科研同义词 | `three.js 材质` → `threejs-materials`；`three.js 着色器` → `threejs-shaders` |
+| 上游更新检测 | 新增 `check_updates`（本地 content_hash 漂移，只读离线）与 `check_upstream_updates`（GitHub commit 比对，只读联网）；CLI `updates` / `upstream`；UI 逻辑面板「检查本地漂移」 | 实测 116：本地 113 unchanged / 3 modified；上游 44 up_to_date / 6 update_available（mattpocock 2 + huggingface 4）/ 66 unknown / 0 error |
+| 真实依赖关系 | 硬依赖 0/116（不编造）；`check_dependencies` 新增 `related`：从技能正文显式 Related skills 段落提取软关系（如 experimental-design → statistical-power/statistical-analysis） | `test_maintenance_review.py` |
+| 冲突检测 | 修正口径：整目录链接 Agent 可见全部技能不再算越界（26 条噪声 → 0）；只统计逐个挂载越界；当前剩 1 条真实问题 `saot-research-preflight` 被逐个挂载到 15 个 Agent | `detect_conflicts` |
+| Profile 推荐 | `recommend_for_path` 支持按配置的 `path` 命中项目 Profile（目录不存在也可推荐），项目专用技能只在对应项目 Profile 下推荐 | SAOT 路径命中 saot Profile（31 项） |
+| 安全性 | `restore_backup` 校验快照 id / stored / origin 路径；`git_push` 必须 `confirm=true`（MCP/HTTP 一致），UI 推送前弹确认 | `TestSecurityHardening` |
+| 界面一致性 | Profile 弹窗/按钮改为「可见范围对比」，编辑弹窗提示与不一致详情文案同步为「启动配置」；冲突提示说明整目录链接不计冲突 | 浏览器实测：可见范围弹窗标题/标签正确，配置矩阵仅剩 chord_studio 1 处真实不一致，零 JS 报错 |
+| 启动健壮性 | `cleanup_tmp` 只清理自己创建的 `zip-*` 临时目录，不再按时间清扫 `tmp/` 下其它内容（锁文件、调研缓存）；此前 585MB 调研缓存会在启动时被整目录删除并导致服务起不来 | `TestTmpCleanup` |
+
 ---
 
 ## 5. 测试证据
 
 ```
-python -m unittest discover -s tests    # 102 个测试全过
-python tests/check_handshake.py         # 57 工具，annotations 全部合法
+python -m unittest discover -s tests    # 124 个测试全过
+python tests/check_handshake.py         # 59 工具，annotations 全部合法
 ```
 
 | 测试文件 | 数量 | 覆盖 |
@@ -141,8 +154,9 @@ python tests/check_handshake.py         # 57 工具，annotations 全部合法
 | `test_readonly_audit.py` | 5 | 只读工具无文件改动、无 git 写、无网络 |
 | `test_p1_p2.py` | 22 | 三种口径、完整流程、续读拼接、协议字段、校验器拒绝规则 |
 | `test_tools.py` | 15 | 工具 schema、annotations、渐进加载工具只读 |
-| `test_management_wrapup.py` | 11 | 只读适配器范围/端到端、嵌套来源提取、渠道伪来源、Profile 定位 |
-| `check_handshake.py` | — | MCP 协议握手 + 57 工具 |
+| `test_management_wrapup.py` | 14 | 只读适配器范围/端到端、嵌套来源提取、渠道伪来源、Profile 定位 |
+| `test_maintenance_review.py` | 19 | 搜索排序、related 关系、冲突口径、Profile 推荐、本地/上游更新检测、安全加固、tmp 清理边界 |
+| `check_handshake.py` | — | MCP 协议握手 + 59 工具 |
 
 ---
 
@@ -157,7 +171,7 @@ python tests/check_handshake.py         # 57 工具，annotations 全部合法
 | 运行时加载行为 | **由 Dot 负责** | 本轮不做；静态检查只能确认目录可见与挂载方式 |
 | 协议强制 / Orca 接入 | **由 Dot 负责** | `agent-context-protocol` 是规范 + 校验脚本；接入由 Orca 环境维护者决定 |
 | 中心库 git 推送 | **未做** | 工作区有 50 个新技能目录 + agent-context-protocol 改动，未提交、未推送（需用户授权） |
-| 只读适配器 | **已完成** | 25 个只读工具；排除 3 个只读但超出最小权限的工具 |
+| 只读适配器 | **已完成** | 26 个只读工具；排除 4 个只读工具（git_status/agent_probe/scan_path 有信息泄露或任意路径探测；check_upstream_updates 需联网） |
 
 ---
 
@@ -200,8 +214,8 @@ python tests/check_handshake.py         # 57 工具，annotations 全部合法
 ```bash
 cd D:\devtool-hub
 
-python -m unittest discover -s tests -v      # 102 个测试
-python tests/check_handshake.py               # MCP 握手 + 57 工具 annotations
+python -m unittest discover -s tests -v      # 124 个测试
+python tests/check_handshake.py               # MCP 握手 + 59 工具 annotations
 
 python catalog.py seed                       # 分类种子
 python catalog.py categories                 # 分类分布
@@ -225,15 +239,15 @@ python E:\dev_cache\agent\agent-skills\skills\agent-context-protocol\scripts\che
 
 | 文件 | 行数 | 说明 |
 |---|---|---|
-| `catalog.py` | 2243 | 逻辑元数据层 |
+| `catalog.py` | 2522 | 逻辑元数据层 |
 | `catalog.json` | — | 元数据存储，116 技能 + 2 项目配置，revision 72 |
 | `hub.py` | 3157 | 物理层 + HTTP 端点 |
-| `mcp_server.py` | 1096 | 57 个 MCP 工具 |
-| `mcp_readonly.py` | 102 | 25 个只读工具适配器（排除 3 个） |
+| `mcp_server.py` | 1126 | 59 个 MCP 工具 |
+| `mcp_readonly.py` | 104 | 26 个只读工具适配器（排除 4 个） |
 | `sm_lock.py` | 114 | 跨进程 + 跨线程锁 |
 | `check_agent_loading.py` | 120 | 框架加载行为静态检查 |
 | `measure_loading.py` | 122 | 三种口径测量 |
-| `tests/*.py` | 1355 | 102 个测试 |
+| `tests/*.py` | 1671 | 124 个测试 |
 | `docs/OPEN-SOURCE-SKILLS-INSTALL-REPORT.md` | — | 开源技能安装与交接报告 |
 | 中心库 `agent-context-protocol/` | — | SKILL.md + 5 references + 1 script |
 

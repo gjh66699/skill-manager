@@ -131,8 +131,8 @@ TOOLS = [
       {"threshold": {"type": "number", "description": "描述相似度阈值 0~1，默认 0.82"}}),
 
     T("check_dependencies",
-      "检查技能依赖：catalog 里声明的依赖是否都在中心库，以及正文里跨技能引用了谁。"
-      "返回加载顺序。",
+      "检查技能依赖：catalog 里声明的硬依赖（depends_on）是否都在中心库、正文里跨目录链接到的技能，"
+      "以及正文显式标注的相关技能（related，软关系，不算依赖）。返回加载顺序。",
       {"name": {"type": "string", "description": "技能名"}},
       ["name"]),
 
@@ -158,7 +158,8 @@ TOOLS = [
 
     T("detect_conflicts",
       "轻量冲突检测，只报有明确依据的三类：多个技能同时声称自己负责调度 Worker、"
-      "技能正文明确写了不要启用另一个技能、project-only 技能被全局挂载。"
+      "技能正文明确写了不要启用另一个技能、project-only 技能被逐个挂载到多个 agent。"
+      "整目录链接的 agent 可见全部技能属于挂载机制，Project Profile 不是能力白名单，均不计为冲突。"
       "不做自然语言语义矛盾判断（那类判断没有可靠依据）。"),
 
     T("backfill_metadata",
@@ -178,6 +179,17 @@ TOOLS = [
       {"project": {"type": "string", "description": "项目 id"},
        "agent": {"type": "string", "description": "只看某个 agent，可选"}},
       ["project"]),
+
+    T("check_updates",
+      "本地更新/漂移检查（只读、不联网）：把 catalog 记录的 content_hash 与当前技能目录比对，"
+      "报告哪些技能在登记后被本地改动（modified）、哪些一致（unchanged）、哪些无记录（unknown）。",
+      {"name": {"type": "string", "description": "只看某个 skill，可选"}}),
+
+    T("check_upstream_updates",
+      "上游更新检测（只读，需联网查询 GitHub API）：对记录了 GitHub 仓库+commit+路径的技能，"
+      "比对上游最新 commit 与记录 commit，返回 up_to_date / update_available / unknown / error。"
+      "未设置 GITHUB_TOKEN 时受匿名限流（60 次/小时）。",
+      {"name": {"type": "string", "description": "只看某个 skill，可选"}}),
 
     # ---------- 项目技能配置 ----------
     T("list_projects",
@@ -447,6 +459,8 @@ _TOOL_ANN = {
     "detect_conflicts":        (True, False, True, False),
     "metadata_coverage":       (True, False, True, False),
     "verify_project_effect":   (True, False, True, False),
+    "check_updates":           (True, False, True, False),
+    "check_upstream_updates":  (True, False, True, True),
 
     # ---- 元数据写入：只改 D:\devtool-hub\catalog.json，不动技能文件 ----
     "set_skill_metadata":      (False, False, True, False),
@@ -646,7 +660,7 @@ def do_git_backup(a):
         return {"ok": False,
                 "error": "推送远程需要用户明确确认。先向用户确认，再用 confirm=true 重试。"}
     c_ok, c_msg = hub.act_git_commit({"message": a.get("message") or ""})
-    p_ok, p_msg = hub.act_git_push({})
+    p_ok, p_msg = hub.act_git_push({"confirm": True})
     return {"ok": bool(c_ok and p_ok),
             "提交": {"ok": c_ok, "msg": c_msg}, "推送": {"ok": p_ok, "msg": p_msg}}
 
@@ -953,6 +967,20 @@ def do_verify_effect(a):
     return r
 
 
+def do_check_updates(a):
+    r = catalog.check_updates(a.get("name") or "")
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
+def do_check_upstream(a):
+    r = catalog.check_upstream_updates(a.get("name") or "")
+    if not r.get("ok"):
+        r["ok"] = False
+    return r
+
+
 HANDLERS = {
     "hub_overview": do_overview, "list_agents": do_agents, "list_skills": do_skills,
     "agent_skills": do_agent_skills, "diagnose": do_diagnose, "scan_path": do_scan,
@@ -973,6 +1001,8 @@ HANDLERS = {
     "backfill_metadata": do_backfill,
     "metadata_coverage": do_coverage,
     "verify_project_effect": do_verify_effect,
+    "check_updates": do_check_updates,
+    "check_upstream_updates": do_check_upstream,
     # 项目技能配置
     "list_projects": do_projects, "get_project_profile": do_project_get,
     "set_project_profile": do_project_set, "remove_project_profile": do_project_remove,

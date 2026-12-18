@@ -1401,11 +1401,19 @@ def list_backups():
 
 def act_restore_backup(payload):
     """把某个快照里的文件恢复到原始位置（恢复前再备份一次当前内容）"""
-    bid = payload.get("id")
+    bid = str(payload.get("id") or "").strip()
     keys = payload.get("keys") or []
     if not bid:
         return False, "缺少快照 id"
+    # 只允许 BACKUP_DIR 下的单层目录名，挡住 ../ 或绝对路径
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", bid) or bid in (".", ".."):
+        return False, f"非法的快照 id：{bid}"
     day = BACKUP_DIR / bid
+    try:
+        if day.resolve().parent != BACKUP_DIR.resolve():
+            return False, f"非法的快照 id：{bid}"
+    except OSError:
+        return False, f"非法的快照 id：{bid}"
     if not day.is_dir():
         return False, f"没有这个快照：{bid}"
     mf = day / "manifest.json"
@@ -1421,11 +1429,15 @@ def act_restore_backup(payload):
 
     done, failed = [], []
     for k, v in files.items():
-        src = day / v.get("stored", "")
-        dest = Path(v.get("origin", ""))
-        if not src.is_file() or not dest.parent.is_dir():
-            failed.append(f"{v.get('name')}: 源或目标不存在")
+        stored = str(v.get("stored") or "")
+        origin = str(v.get("origin") or "").strip()
+        dest = Path(origin) if origin else None
+        if (not stored or "/" in stored or "\\" in stored or stored in (".", "..")
+                or dest is None or not dest.is_absolute()
+                or not (day / stored).is_file() or not dest.parent.is_dir()):
+            failed.append(f"{v.get('name')}: 源或目标不存在/非法")
             continue
+        src = day / stored
         try:
             if dest.is_file():
                 backup_path(dest)          # 覆盖前先备份当前内容
@@ -2098,14 +2110,21 @@ def scan_skills_under(root, max_depth=3, limit=300):
 
 
 def cleanup_tmp(max_age_hours=6):
-    """清理扫描 zip 时留下的临时目录"""
+    """清理扫描 zip 时留下的临时目录
+
+    只清理自己创建的 zip-* 条目：tmp/ 下还有锁文件、手工放进去的
+    调研缓存等，无条件按时间清扫会误删别人的东西，也可能在启动时
+    因为批量删除失败把服务带崩。
+    """
     if not TMP_DIR.is_dir():
         return
     cutoff = datetime.datetime.now().timestamp() - max_age_hours * 3600
     for p in TMP_DIR.iterdir():
+        if not p.name.startswith("zip-"):
+            continue
         try:
             if p.stat().st_mtime < cutoff:
-                if p.is_dir():
+                if p.is_dir() and not _is_link(p):
                     shutil.rmtree(p, ignore_errors=True)
                 else:
                     p.unlink(missing_ok=True)
@@ -2791,6 +2810,9 @@ def act_git_commit(payload):
 
 
 def act_git_push(payload):
+    # 推送远程属于外部写操作：必须显式 confirm=true（MCP 工具与 UI 都会先向用户确认）
+    if not isinstance(payload, dict) or payload.get("confirm") is not True:
+        return False, "推送远程需要用户明确确认（confirm=true）"
     rc, out, err = git_run(["push", "-u", "origin", "HEAD"], timeout=600)
     if rc != 0:
         blob = (err or out)
@@ -3039,6 +3061,8 @@ def make_handler():
                             (qs.get("id") or [""])[0], agent=(qs.get("agent") or [""])[0]))
                     if view == "backups":
                         return self._send(200, catalog.list_catalog_backups(limit=30))
+                    if view == "updates":
+                        return self._send(200, catalog.check_updates((qs.get("name") or [""])[0]))
                     if view == "verify":
                         r = catalog.verify_catalog_backup((qs.get("id") or [""])[0])
                         return self._send(200 if r.get("ok") else 400, r)

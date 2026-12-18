@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_TOOLS = 57
+EXPECTED_TOOLS = 59
 
 
 def main():

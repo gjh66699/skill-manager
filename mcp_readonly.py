@@ -46,9 +46,9 @@ ALLOW = frozenset({
     "search_skills", "get_skill_metadata", "list_categories",
     # L2 / L3 按需加载
     "get_skill_instructions", "list_skill_resources", "read_skill_resource",
-    # 只读治理：校验、重复、依赖、兼容性、冲突、覆盖度
+    # 只读治理：校验、重复、依赖、兼容性、冲突、覆盖度、本地漂移
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
-    "detect_conflicts", "metadata_coverage",
+    "detect_conflicts", "metadata_coverage", "check_updates",
     # 只读诊断：环境问题列表、MCP 配置分布（不返回配置内容）
     "diagnose", "mcp_list",
     # 项目技能配置（只读部分；Profile 是发现与推荐资源集合，不是能力白名单）
@@ -58,8 +58,10 @@ ALLOW = frozenset({
     "list_catalog_backups", "verify_catalog_backup",
 })
 
-# 明确不进入只读适配器的只读工具（有信息泄露面或属任意路径探测）
-EXCLUDED = frozenset({"git_status", "agent_probe", "scan_path"})
+# 明确不进入只读适配器的只读工具：
+# - git_status / agent_probe / scan_path：信息泄露面或任意路径探测
+# - check_upstream_updates：会联网查询 GitHub API，只读适配器保持纯本地
+EXCLUDED = frozenset({"git_status", "agent_probe", "scan_path", "check_upstream_updates"})
 
 
 def configure(upstream):

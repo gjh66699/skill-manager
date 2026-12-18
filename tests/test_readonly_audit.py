@@ -43,6 +43,8 @@ READONLY_CALLS = {
     "detect_conflicts": {},
     "metadata_coverage": {},
     "verify_project_effect": {"project": "saot"},
+    "check_updates": {},
+    "check_upstream_updates": {"name": "agent-e-storage"},
     "agent_skills": {"agent": "dsh", "limit": 5},
     "diagnose": {},
     "scan_path": {"path": str(hub.HUB_DIR / "docs")},

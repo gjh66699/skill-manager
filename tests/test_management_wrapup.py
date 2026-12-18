@@ -26,13 +26,13 @@ EXPECTED_ALLOW = {
     "search_skills", "get_skill_metadata", "list_categories",
     "get_skill_instructions", "list_skill_resources", "read_skill_resource",
     "validate_skill", "detect_duplicates", "check_dependencies", "check_compatibility",
-    "detect_conflicts", "metadata_coverage",
+    "detect_conflicts", "metadata_coverage", "check_updates",
     "diagnose", "mcp_list",
     "list_projects", "get_project_profile", "export_project_profile",
     "recommend_skills_for_project", "verify_project_effect",
     "list_catalog_backups", "verify_catalog_backup",
 }
-EXPECTED_EXCLUDED = {"git_status", "agent_probe", "scan_path"}
+EXPECTED_EXCLUDED = {"git_status", "agent_probe", "scan_path", "check_upstream_updates"}
 
 
 class TestReadonlyAdapterScope(unittest.TestCase):
@@ -79,8 +79,10 @@ class TestReadonlyAdapterE2E(unittest.TestCase):
             ("detect_conflicts", {}), ("metadata_coverage", {}),
             ("verify_project_effect", {"project": "saot"}),
             ("list_catalog_backups", {"limit": 2}),
+            ("check_updates", {}),
             ("git_status", {}), ("scan_path", {"path": str(ROOT / "docs")}),
             ("agent_probe", {"root": str(hub.HOME / ".dsh")}),
+            ("check_upstream_updates", {"name": "agent-e-storage"}),
             ("rollback_catalog", {"id": "x"}), ("set_skill_metadata", {"name": "x"}),
         ]
         for i, (n, a) in enumerate(calls, 3):
@@ -104,7 +106,7 @@ class TestReadonlyAdapterE2E(unittest.TestCase):
         self.assertEqual(set(tools), EXPECTED_ALLOW)
 
     def test_governance_queries_allowed(self):
-        for i in (3, 4, 5, 6):
+        for i in (3, 4, 5, 6, 7):
             name = self.calls[i - 3][0]
             with self.subTest(tool=name):
                 r = self.reps[i]["result"]
@@ -112,7 +114,7 @@ class TestReadonlyAdapterE2E(unittest.TestCase):
                 json.loads(r["content"][0]["text"])
 
     def test_excluded_and_write_tools_rejected(self):
-        for i in range(7, 7 + 5):
+        for i in range(8, 8 + 5):
             name = self.calls[i - 3][0]
             with self.subTest(tool=name):
                 self.assertIn("error", self.reps[i], f"{name} 应被拒绝")

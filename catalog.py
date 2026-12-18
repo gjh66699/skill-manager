@@ -24,6 +24,9 @@ import hashlib
 import json
 import os
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import hub
@@ -286,6 +289,42 @@ _SYNONYMS = {
     "印刷": ["print"],
     "界面": ["interface", "ui"],
     "组件": ["component"],
+    # 三维 / 图形
+    "材质": ["material", "materials", "pbr", "texture"],
+    "着色器": ["shader", "shaders", "glsl"],
+    "场景": ["scene"],
+    "光照": ["lighting", "light"],
+    "灯光": ["lighting", "light"],
+    "纹理": ["texture"],
+    "性能": ["performance", "optimization", "profiling"],
+    "性能优化": ["performance", "optimization"],
+    "物理": ["physics"],
+    "粒子": ["particles", "particle"],
+    "后处理": ["postprocessing", "post-processing"],
+    "交互": ["interaction", "interactive"],
+    "无障碍": ["accessibility", "a11y"],
+    "网格": ["mesh", "geometry"],
+    "渲染器": ["renderer", "render"],
+    "三维重建": ["3d reconstruction", "reconstruction", "slam"],
+    # 工程 / 科研
+    "状态管理": ["state", "state management"],
+    "数据库": ["database", "sql"],
+    "接口": ["api", "interface"],
+    "接口设计": ["api", "interface"],
+    "规范": ["spec", "specification", "convention"],
+    "重构": ["refactor", "refactoring", "simplif"],
+    "代码审查": ["code review", "review"],
+    "验证": ["verification", "verify"],
+    "需求": ["requirement", "spec"],
+    "任务分解": ["planning", "task breakdown", "decomposition"],
+    "上下文": ["context"],
+    "上下文管理": ["context", "context engineering"],
+    "威胁建模": ["threat model", "threat modeling"],
+    "供应链": ["supply chain", "dependency"],
+    "显存": ["gpu memory", "vram", "memory"],
+    "可视化": ["visualization", "plot", "chart"],
+    "统计分析": ["statistical", "statistics"],
+    "不确定度": ["uncertainty", "error propagation"],
 }
 
 # 展开后的词在字段里命中时按原权重打折，避免同义词压过精确匹配
@@ -306,29 +345,36 @@ _CJK = re.compile(r"[\u4e00-\u9fff]")
 _BIGRAM_WEIGHT = 0.8
 
 
-def _tokenize(query: str) -> list[str]:
-    """切查询词。
+def _split_query(query: str) -> tuple[list[str], list[str]]:
+    """把查询拆成 (整词列表, 自动生成的二元碎片列表)。
 
-    中文没有空格，"相机标定""单目三维重建"整串匹配不到任何字段。
-    这里对连续中文段做二元切分（bigram）补充召回：整词仍保留，
-    二元碎片权重略低，避免噪声压过精确匹配。
+    整词即使只有两个汉字（如「材质」「标定」）也按整词处理，享有同义词展开；
+    只有从更长中文串里切出来的二元碎片才降权为补充召回。
     """
     q = (query or "").strip().lower()
     if not q:
-        return []
-    tokens: list[str] = []
+        return [], []
+    primary: list[str] = []
+    bigrams: list[str] = []
     for part in re.split(r"[\s,，、;；]+", q):
         if not part:
             continue
-        tokens.append(part)
-        # 连续中文段按二元切分
+        if part not in primary:
+            primary.append(part)
         for run in re.findall(r"[\u4e00-\u9fff]{2,}", part):
             for i in range(len(run) - 1):
-                tokens.append(run[i:i + 2])
-    seen, out = set(), []
-    for t in tokens:
-        if t and t not in seen:
-            seen.add(t)
+                bg = run[i:i + 2]
+                if bg != part and bg not in primary and bg not in bigrams:
+                    bigrams.append(bg)
+    return primary, bigrams
+
+
+def _tokenize(query: str) -> list[str]:
+    """切查询词（整词 + 二元碎片，去重）。"""
+    primary, bigrams = _split_query(query)
+    out: list[str] = []
+    for t in primary + bigrams:
+        if t not in out:
             out.append(t)
     return out
 
@@ -855,7 +901,8 @@ def skill_meta(name: str, data: dict | None = None) -> dict | None:
     channel_hint = ""
     if isinstance(upstream, dict):
         _ref = str(upstream.get("ref") or "").strip()
-        if _ref.lower() in _CHANNEL_REFS:
+        _specific = any(str(upstream.get(k) or "").strip() for k in ("repo", "commit", "path"))
+        if _ref.lower() in _CHANNEL_REFS and not _specific:
             channel_hint = _ref or str(upstream.get("type") or "")
             upstream = None
     if not upstream:
@@ -1028,9 +1075,7 @@ def search_skills(query: str, category: str = "", limit: int = 10, offset: int =
     q = (query or "").strip().lower()
     if not q:
         return {"error": "query 不能为空", "total": 0, "skills": []}
-    all_tokens = _tokenize(q)
-    primary = [t for t in all_tokens if not _is_bigram(t)] or all_tokens
-    bigrams = [t for t in all_tokens if _is_bigram(t) and t not in primary]
+    primary, bigrams = _split_query(q)
     data = load()
     cat_q = (category or "").strip().lower()
     scored = []
@@ -1466,7 +1511,9 @@ def detect_conflicts() -> dict:
                         "reason": f"{nm} 的正文明确写了不要启用/使用 {other}",
                     })
 
-    # 3) project-only 越界
+    # 3) project-only 越界：只统计「逐个挂载」到 agent 的情况。
+    # 整目录链接的 agent 按设计可见全部技能（Project Profile 是发现/推荐资源集合，
+    # 不是能力白名单），因此不算冲突。
     try:
         agents = hub.discover_agents()
     except Exception:
@@ -1483,13 +1530,14 @@ def detect_conflicts() -> dict:
             p = Path(sd)
             if not p.is_dir():
                 continue
-            if hub._is_whole_linked(p) or (p / nm).exists():
+            if hub._is_whole_linked(p):
+                continue  # 整目录链接：可见全部技能属挂载机制，不计为冲突
+            if (p / nm).exists() or (p / nm).is_symlink():
                 mounted.append(a["id"])
-        if len(mounted) > 1:
+        if mounted:
             scope_violations.append({
                 "skill": nm, "mounted_on": sorted(mounted),
-                "reason": f"{nm} 声明 scope=project-only，却出现在 {len(mounted)} 个 agent 的技能目录里。"
-                          "整目录链接的 agent 无法按技能排除它。",
+                "reason": f"{nm} 声明 scope=project-only，却被逐个挂载到 {len(mounted)} 个 agent。",
             })
 
     total = (1 if dup_orchestration else 0) + len(exclusions) + len(scope_violations)
@@ -1500,14 +1548,50 @@ def detect_conflicts() -> dict:
         "total": total,
         "limitations": "只识别有明确依据的冲突（声明字段、分类、正文原句）。"
                        "不对任意两个技能的指令做语义矛盾判断 —— 那类判断没有可靠依据，"
-                       "误报会淹没真正的问题。",
+                       "误报会淹没真正的问题。整目录链接的 agent 可见全部技能属挂载机制，"
+                       "Project Profile 不是能力白名单，均不计为冲突。",
     }
 
 
 # ---------------------------------------------------------------- 依赖
 
+_RELATED_HEADING = re.compile(r"(?im)^#{1,4}\s*related\s+skills?\b.*$")
+_RELATED_INLINE = re.compile(r"(?i)\*\*related\s+skills?:?\*\*")
+
+
+def _related_skills(d: Path, known: set[str]) -> list[str]:
+    """从正文显式标注的 Related skills 段落/句子提取相关技能（软关系，不是硬依赖）。
+
+    只认技能自己写出的 "Related skills" 标注，并且只保留中心库里真实存在的名字。
+    """
+    md = hub.find_skill_md(d)
+    if md is None:
+        return []
+    try:
+        text = _read_text(md)
+    except OSError:
+        return []
+    segments: list[str] = []
+    for m in _RELATED_HEADING.finditer(text):
+        tail = text[m.end():m.end() + 1200]
+        nxt = re.search(r"(?m)^#{1,4}\s", tail)
+        segments.append(tail[:nxt.start()] if nxt else tail)
+    for m in _RELATED_INLINE.finditer(text):
+        tail = text[m.end():m.end() + 700]
+        stop = tail.find("\n\n")
+        segments.append(tail[:stop] if stop >= 0 else tail)
+    found: list[str] = []
+    for seg in segments:
+        for other in known:
+            if other == d.name or len(other) < 4 or other in found:
+                continue
+            if re.search(rf"(?<![\w-]){re.escape(other)}(?![\w-])", seg):
+                found.append(other)
+    return sorted(found)
+
+
 def check_dependencies(name: str, resolve: bool = True) -> dict:
-    """显式依赖（catalog 记录）+ 隐式依赖（正文跨目录引用）。"""
+    """显式依赖（catalog 记录）+ 隐式依赖（正文跨目录链接）+ 相关技能（软关系）。"""
     d = skill_dir(name)
     if d is None:
         return {"ok": False, "error": f"中心库没有这个 skill: {name}"}
@@ -1535,6 +1619,7 @@ def check_dependencies(name: str, resolve: bool = True) -> dict:
 
     result = {"ok": not missing, "name": d.name, "declared": declared,
               "missing": missing, "implied": sorted(set(implied)),
+              "related": _related_skills(d, known),
               "available": bool(known)}
     if resolve and declared:
         result["load_order"] = _topo_order(d.name, declared, known)
@@ -1839,35 +1924,62 @@ def import_project(payload: dict, overwrite: bool = False) -> dict:
 
 
 def recommend_for_path(path: str, limit: int = 15) -> dict:
-    """按项目目录里的真实信号推荐技能：依赖清单 + 文件类型 + 关键词。"""
+    """按项目目录里的真实信号推荐技能：依赖清单 + 文件类型 + 已配置的 Project Profile。
+
+    Profile 是开放式推荐资源集合：路径命中某个项目的 path（或其子目录）时，
+    把该 Profile 的技能（含项目专用技能）作为强推荐；未命中时项目专用技能不推荐。
+    """
+    data = load()
     root = Path(path).expanduser()
-    if not root.is_dir():
+
+    def _norm(p: Path) -> Path:
+        try:
+            return p.resolve()
+        except OSError:
+            return p
+
+    target = _norm(root)
+    matched = None
+    for pid, prof in (data.get("projects") or {}).items():
+        pp = str((prof or {}).get("path") or "").strip()
+        if not pp:
+            continue
+        pn = _norm(Path(pp).expanduser())
+        try:
+            if target == pn or target.is_relative_to(pn):
+                matched = pid
+                break
+        except Exception:
+            continue
+    if not root.is_dir() and not matched:
         return {"ok": False, "error": f"目录不存在: {path}"}
+
     signals: dict[str, str] = {}
     hits: list[str] = []
-    for fn, mapping in _PROJECT_SIGNALS.items():
-        f = root / fn
-        if not f.is_file():
-            continue
-        try:
-            text = _read_text(f).lower()
-        except OSError:
-            continue
-        for kw, cat in mapping.items():
-            if kw in text:
-                signals.setdefault(cat, f"{fn}:{kw}")
-                hits.append(f"{fn}:{kw}")
     exts: dict[str, int] = {}
-    try:
-        for f in root.rglob("*"):
-            if not f.is_file() or any(p in f.parts for p in
-                                      ("node_modules", ".git", "__pycache__", "venv", ".venv", "dist", "build")):
+    if root.is_dir():
+        for fn, mapping in _PROJECT_SIGNALS.items():
+            f = root / fn
+            if not f.is_file():
                 continue
-            exts[f.suffix.lower()] = exts.get(f.suffix.lower(), 0) + 1
-            if len(exts) > 40:
-                break
-    except OSError:
-        pass
+            try:
+                text = _read_text(f).lower()
+            except OSError:
+                continue
+            for kw, cat in mapping.items():
+                if kw in text:
+                    signals.setdefault(cat, f"{fn}:{kw}")
+                    hits.append(f"{fn}:{kw}")
+        try:
+            for f in root.rglob("*"):
+                if not f.is_file() or any(p in f.parts for p in
+                                          ("node_modules", ".git", "__pycache__", "venv", ".venv", "dist", "build")):
+                    continue
+                exts[f.suffix.lower()] = exts.get(f.suffix.lower(), 0) + 1
+                if len(exts) > 40:
+                    break
+        except OSError:
+            pass
     if exts.get(".tsx") or exts.get(".jsx"):
         signals.setdefault("frontend", "source:tsx/jsx")
     if exts.get(".py"):
@@ -1875,7 +1987,14 @@ def recommend_for_path(path: str, limit: int = 15) -> dict:
     if exts.get(".blend"):
         signals.setdefault("3d-rendering", "source:blend")
 
-    data = load()
+    prof_skills: set[str] = set()
+    prof_recommend: set[str] = set()
+    if matched:
+        pr = resolve_project(matched)
+        if pr.get("ok"):
+            prof_skills = set(pr.get("enabled") or [])
+            prof_recommend = set(pr.get("recommend") or [])
+
     # 弱信号（只有文件扩展名）不该和强信号（依赖清单里真的写了某个库）等权
     strong_cats = {c for c, src in signals.items() if not src.startswith("source:")}
     ranked = []
@@ -1883,12 +2002,15 @@ def recommend_for_path(path: str, limit: int = 15) -> dict:
         m = skill_meta(nm, data)
         if m is None:
             continue
+        is_prof = nm in prof_skills
+        # project-only 的技能：只有命中对应项目 Profile 时才推荐
+        if m["scope"] == "project-only" and not is_prof:
+            continue
         cats = set(m["categories"])
         score = 0.0
         for c in cats & set(signals):
             score += 3.0 if c in strong_cats else 1.0
-        # 分类越集中越相关：命中 1 个分类的项目通用技能，
-        # 应当排在同时沾了 3 个分类的宽泛技能后面
+        # 分类越集中的技能越相关：宽泛技能（沾多个分类）同分时排后面
         if cats:
             score *= 1.0 / (1.0 + 0.35 * (len(cats) - 1))
         hay = (m["name"] + " " + m["title"] + " " + m["description"]).lower()
@@ -1901,15 +2023,166 @@ def recommend_for_path(path: str, limit: int = 15) -> dict:
                     if syn.lower() in hay:
                         score += 1.4
                         break
-        # project-only 的技能只在对应项目里有用，不进通用推荐
-        if m["scope"] == "project-only":
-            continue
+        if is_prof:
+            score += 4.0
+        elif nm in prof_recommend:
+            score += 1.5
         if score > 0:
             ranked.append((score, m))
     ranked.sort(key=lambda x: (-x[0], x[1]["name"]))
-    return {"ok": True, "path": str(root), "signals": signals,
+    return {"ok": True, "path": str(root), "matched_project": matched,
+            "profile_skills": len(prof_skills), "signals": signals,
             "total": len(ranked), "recommended": [dict(_index_row(m), score=round(s, 2))
                                                   for s, m in ranked[:limit]]}
+
+
+# ---------------------------------------------------------------- 更新检测（本地漂移 / 上游）
+
+_GITHUB_RE = re.compile(r"^https?://github\.com/([^/]+)/([^/#?]+)")
+
+
+def _github_slug(url: str) -> str | None:
+    m = _GITHUB_RE.match(str(url or "").strip())
+    if not m:
+        return None
+    return f"{m.group(1)}/{m.group(2).removesuffix('.git')}"
+
+
+def _gh_json(url: str, timeout: float = 8.0):
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "skills-manager",
+    })
+    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if tok:
+        req.add_header("Authorization", f"Bearer {tok}")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def check_updates(name: str = "") -> dict:
+    """本地更新/漂移检查（只读、不联网）。
+
+    把 catalog 记录的 content_hash 与当前技能目录哈希比对：
+      unchanged — 与登记时一致
+      modified  — 登记后目录内容被本地改动过
+      unknown   — 没有记录哈希
+    """
+    data = load()
+    names = all_skill_names()
+    if name:
+        hit = [n for n in names if n == name or n.lower() == name.lower()]
+        if not hit:
+            return {"ok": False, "error": f"中心库没有这个 skill: {name}"}
+        names = hit
+    summary = {"unchanged": 0, "modified": 0, "unknown": 0}
+    modified, results = [], []
+    for nm in names:
+        d = skill_dir(nm)
+        e = data["skills"].get(nm, {})
+        rec = e.get("content_hash")
+        cur = _dir_content_hash(d) if d is not None else None
+        if not rec or not cur:
+            st = "unknown"
+        elif rec == cur:
+            st = "unchanged"
+        else:
+            st = "modified"
+        summary[st] += 1
+        m = skill_meta(nm, data) or {}
+        up = m.get("upstream") or {}
+        row = {"name": nm, "status": st, "version": m.get("version"),
+               "source_revision": e.get("source_revision") or up.get("commit"),
+               "recorded_hash": rec[:12] if rec else None,
+               "current_hash": cur[:12] if cur else None}
+        if st == "modified":
+            modified.append(row)
+        if name:
+            results.append(row)
+    out = {"ok": True, "checked": len(names), "summary": summary, "modified": modified,
+           "note": "本地漂移检查：比对登记时的 content_hash 与当前目录内容；不联网。"}
+    if name:
+        out["result"] = results[0] if results else None
+    return out
+
+
+def check_upstream_updates(name: str = "", timeout: float = 8.0) -> dict:
+    """上游更新检测（只读，需联网查询 GitHub API）。
+
+    只检查记录了 GitHub 仓库 + commit + 路径的技能：
+      1. 先查仓库最新 commit；若等于记录 commit → up_to_date
+      2. 否则按技能路径查最新 commit：等于记录 → up_to_date；否则 update_available
+    没有可核实的 GitHub 上游信息时状态为 unknown（不猜测）。
+    """
+    data = load()
+    names = all_skill_names()
+    if name:
+        hit = [n for n in names if n == name or n.lower() == name.lower()]
+        if not hit:
+            return {"ok": False, "error": f"中心库没有这个 skill: {name}"}
+        names = hit
+
+    results, targets_by_repo = [], {}
+    for nm in names:
+        m = skill_meta(nm, data) or {}
+        up = m.get("upstream") or {}
+        e = data["skills"].get(nm, {})
+        slug = _github_slug(up.get("repo") or "") or _github_slug(up.get("ref") or "")
+        commit = str(up.get("commit") or e.get("source_revision") or "").strip()
+        path = str(up.get("path") or "").strip()
+        base = {"name": nm, "repo": slug, "path": path,
+                "recorded_commit": commit[:12] if commit else None}
+        if not slug or not commit or not path:
+            results.append(dict(base, status="unknown",
+                                note="缺少可核实的 GitHub 仓库/commit/路径，无法检查上游"))
+            continue
+        targets_by_repo.setdefault(slug, []).append(dict(base, commit=commit, full_path=path))
+
+    errors = {}
+    for slug, items in targets_by_repo.items():
+        try:
+            head = _gh_json(f"https://api.github.com/repos/{slug}/commits?per_page=1", timeout)
+            head_sha = (head[0] or {}).get("sha", "") if isinstance(head, list) and head else ""
+            if not head_sha:
+                raise RuntimeError("GitHub 返回为空")
+        except Exception as ex:
+            msg = f"{type(ex).__name__}: {str(ex)[:120]}"
+            errors[slug] = msg
+            for it in items:
+                results.append({k: it[k] for k in ("name", "repo", "path", "recorded_commit")} |
+                               {"status": "error", "error": msg})
+            continue
+        for it in items:
+            row = {k: it[k] for k in ("name", "repo", "path", "recorded_commit")}
+            if head_sha == it["commit"]:
+                results.append(dict(row, status="up_to_date", latest_commit=head_sha[:12]))
+                continue
+            try:
+                q = urllib.parse.urlencode({"path": it["full_path"], "per_page": 1})
+                commits = _gh_json(f"https://api.github.com/repos/{slug}/commits?{q}", timeout)
+                latest = (commits[0] or {}).get("sha", "") if isinstance(commits, list) and commits else ""
+                if not latest:
+                    results.append(dict(row, status="update_available", latest_commit=head_sha[:12],
+                                        note="仓库有新提交，且按原路径未查到 commit（技能路径可能已变化）"))
+                elif latest == it["commit"]:
+                    results.append(dict(row, status="up_to_date", latest_commit=latest[:12]))
+                else:
+                    results.append(dict(row, status="update_available", latest_commit=latest[:12]))
+            except Exception as ex:
+                msg = f"{type(ex).__name__}: {str(ex)[:120]}"
+                errors[it["name"]] = msg
+                results.append(dict(row, status="error", error=msg))
+
+    summary = {"up_to_date": 0, "update_available": 0, "unknown": 0, "error": 0}
+    for r in results:
+        summary[r["status"]] = summary.get(r["status"], 0) + 1
+    out = {"ok": True, "checked": len(results), "summary": summary,
+           "updates": [r for r in results if r["status"] == "update_available"],
+           "errors": errors,
+           "note": "只读查询 GitHub API；未设置 GITHUB_TOKEN 时受匿名限流（60 次/小时）。"}
+    if name:
+        out["result"] = results[0] if results else None
+    return out
 
 
 # ---------------------------------------------------------------- 元数据补全
@@ -2237,7 +2510,13 @@ if __name__ == "__main__":
     elif cmd == "rollback":
         print(json.dumps(rollback_catalog(sys.argv[2] if len(sys.argv) > 2 else ""),
                          ensure_ascii=False, indent=2))
+    elif cmd == "updates":
+        print(json.dumps(check_updates(sys.argv[2] if len(sys.argv) > 2 else ""),
+                         ensure_ascii=False, indent=2))
+    elif cmd == "upstream":
+        print(json.dumps(check_upstream_updates(sys.argv[2] if len(sys.argv) > 2 else ""),
+                         ensure_ascii=False, indent=2))
     else:
-        print("用法: python catalog.py [seed|categories|validate|duplicates|backups|verify <id>|rollback <id>]",
+        print("用法: python catalog.py [seed|categories|validate|duplicates|backups|verify <id>|rollback <id>|updates [name]|upstream [name]]",
               file=sys.stderr)
         sys.exit(2)
