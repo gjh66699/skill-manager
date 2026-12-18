@@ -521,6 +521,118 @@ button.sm{padding:0 8px;font-size:11px;height:24px;border-radius:6px}
 #boot.off{opacity:0;pointer-events:none}
 .boot-in{text-align:center}
 .boot-t{margin-top:12px;color:var(--ink3);font-size:10px;letter-spacing:3px}
+/* ---------- 技能星图：WebGL 银河，每个 skill 一颗星 ---------- */
+.galaxy{
+  position:relative;display:flex;flex-direction:column;
+  height:clamp(520px,calc(100vh - 205px),820px);min-height:520px;
+  overflow:hidden;border:1px solid rgba(137,180,255,.14);border-radius:20px;
+  background:radial-gradient(ellipse at 50% 42%,#070b18 0%,#03050b 62%,#020308 100%);
+  box-shadow:0 28px 80px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.04);
+  isolation:isolate;
+}
+.galaxy-top{
+  position:relative;z-index:8;display:flex;align-items:center;gap:11px;flex:none;
+  min-height:52px;padding:0 20px;border-bottom:1px solid rgba(154,188,255,.09);
+  background:rgba(5,9,18,.66);backdrop-filter:blur(18px);
+}
+.galaxy-brand{display:flex;align-items:center;gap:9px;color:#d6e6ff;font-size:9px;font-weight:600;letter-spacing:2px}
+.galaxy-brand i{width:6px;height:6px;border-radius:50%;background:#8fd0ff;box-shadow:0 0 14px #5fb8ff}
+.galaxy-legend{display:flex;align-items:center;gap:11px;margin-left:4px}
+.galaxy-legend span{display:inline-flex;align-items:center;gap:5px;color:#7f90ab;font-size:9.5px;white-space:nowrap}
+.galaxy-legend i{width:6px;height:6px;border-radius:50%}
+.galaxy-tip{margin-left:auto;color:#6f809c;font-size:10px;white-space:nowrap}
+.galaxy-viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+.galaxy-viewport.dragging{cursor:grabbing}
+.galaxy-viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.galaxy-vignette{
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(2,3,8,.62) 100%);
+}
+.galaxy-help{
+  position:absolute;z-index:4;left:50%;bottom:15px;transform:translateX(-50%);
+  padding:6px 12px;border:1px solid rgba(156,195,255,.09);border-radius:20px;
+  color:#7587a4;background:rgba(6,11,20,.6);backdrop-filter:blur(10px);
+  font-size:9px;letter-spacing:.35px;white-space:nowrap;pointer-events:none;
+}
+.galaxy-hover{
+  position:absolute;z-index:7;display:none;max-width:280px;padding:6px 9px;pointer-events:none;
+  border:1px solid rgba(127,207,255,.2);border-radius:7px;color:#dcebff;background:rgba(7,15,27,.92);
+  box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:10px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.galaxy-reticle{
+  position:absolute;z-index:3;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;
+  border:1px solid rgba(150,215,255,.36);border-radius:50%;pointer-events:none;opacity:0;transition:opacity .3s;
+}
+.galaxy-reticle.show{opacity:1}
+.galaxy-reticle::before{
+  content:'';position:absolute;inset:-10px;border:1px dashed rgba(150,215,255,.17);border-radius:50%;
+  animation:gxspin 26s linear infinite;
+}
+.galaxy-reticle::after{
+  content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;
+  border-radius:50%;background:rgba(190,235,255,.55);
+}
+@keyframes gxspin{to{transform:rotate(360deg)}}
+.galaxy-labels{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.galaxy-name{
+  position:absolute;left:0;top:0;display:none;white-space:nowrap;will-change:transform;
+  font-size:9.5px;line-height:13px;height:13px;color:#d3e4fb;letter-spacing:.1px;
+  text-shadow:0 0 5px rgba(3,6,12,.98),0 0 2px rgba(3,6,12,.98),0 1px 2px rgba(0,0,0,.95);
+}
+.galaxy-name.show{display:block}
+.galaxy-label{
+  position:absolute;z-index:5;left:50%;top:calc(50% + 66px);transform:translateX(-50%);
+  width:max-content;max-width:min(460px,82%);text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;
+}
+.galaxy-label.show{opacity:1}
+.galaxy-label b{
+  display:block;color:#f1f7ff;font-size:14px;font-weight:600;letter-spacing:.2px;word-break:break-word;
+  text-shadow:0 0 18px rgba(110,185,255,.6),0 1px 2px rgba(0,0,0,.8);
+}
+.galaxy-label span{display:block;margin-top:3px;color:#8fa6c4;font-size:9.5px;letter-spacing:.4px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.galaxy-detail-overlay{
+  position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.galaxy-detail-overlay.show{opacity:1}
+.star-card{
+  position:absolute;right:18px;top:50%;width:min(340px,calc(100% - 36px));max-height:calc(100% - 36px);overflow:auto;
+  transform:translate(18px,-50%);padding:16px 17px 15px;pointer-events:none;
+  border:1px solid rgba(147,196,255,.17);border-radius:14px;
+  background:rgba(8,14,26,.86);backdrop-filter:blur(22px);color:#d9e5f5;
+  box-shadow:-18px 18px 55px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.05);
+  transition:transform .4s var(--ease);scrollbar-width:thin;
+}
+.galaxy-detail-overlay.show .star-card{transform:translate(0,-50%);pointer-events:auto}
+.star-card .sc-kicker{display:flex;align-items:center;gap:7px;color:#7fd0ff;font-size:8.5px;letter-spacing:1.6px}
+.star-card .sc-kicker i{width:7px;height:7px;border-radius:50%;background:var(--star,#9fd4ff);box-shadow:0 0 12px var(--star,#9fd4ff)}
+.star-card h3{margin:8px 0 3px;color:#f2f8ff;font-size:17px;line-height:1.35;word-break:break-word;letter-spacing:-.2px}
+.star-card .sc-cat{color:#8fa6c4;font-size:10px}
+.star-card .sc-desc{margin-top:11px;font-size:11px;line-height:1.8;color:#9caec5}
+.star-card .sc-stats{
+  display:flex;gap:18px;margin-top:13px;padding:11px 0;
+  border-top:1px solid rgba(142,177,226,.1);border-bottom:1px solid rgba(142,177,226,.1);
+}
+.star-card .sc-stat b{display:block;font-size:18px;color:#edf6ff;line-height:1.1}
+.star-card .sc-stat span{font-size:8.5px;color:#71849f}
+.star-card .sc-agents{display:flex;flex-wrap:wrap;gap:5px;margin-top:11px;max-height:82px;overflow:auto}
+.star-card .sc-agent{
+  padding:2px 7px;border:1px solid rgba(129,169,220,.14);border-radius:5px;
+  font-size:8.5px;color:#9db1ca;background:rgba(95,141,196,.05);
+}
+.star-card .sc-status{margin-top:12px;font-size:9.5px;font-weight:600;color:#72dcb2}
+.star-card .sc-status.warn{color:#ffd074}.star-card .sc-status.err{color:#ff8c94}
+.star-card .sc-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.galaxy-fallback{flex:1;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;align-content:start}
+.galaxy-fallback button{padding:16px;text-align:left;color:#dcecff;border:1px solid #223650;border-radius:10px;background:#101b2b;cursor:pointer}
+
+@media(max-width:720px){
+  .galaxy-tip,.galaxy-legend{display:none}
+  .galaxy-top{padding:0 14px}
+  .galaxy-help{bottom:10px;font-size:8px}
+  .star-card{top:auto;bottom:10px;left:10px;right:10px;width:auto;transform:translateY(14px)}
+  .galaxy-detail-overlay.show .star-card{transform:none}
+}
+
 @media (prefers-reduced-motion:reduce){#boot{transition:none}}
 @keyframes maskIn{from{opacity:0}to{opacity:1}}
 .modal{
@@ -712,109 +824,6 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
 .skcard.err .ft .dot{background:var(--err)}
 .skcard.err .ft .tx{color:var(--err)}
 
-/* ---------- 现代空间书柜：单屏 WebGL，不使用横向滚动 ---------- */
-.skill-library{
-  position:relative;display:flex;flex-direction:column;
-  height:clamp(500px,calc(100vh - 205px),780px);min-height:500px;
-  overflow:hidden;border:1px solid rgba(137,180,255,.13);border-radius:20px;
-  background:
-    radial-gradient(ellipse at 18% 5%,rgba(44,105,190,.16),transparent 44%),
-    radial-gradient(ellipse at 88% 88%,rgba(108,65,190,.12),transparent 46%),
-    linear-gradient(145deg,#080d16,#050810 58%,#090b14);
-  box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.04);
-  isolation:isolate;
-}
-.library-top{
-  position:relative;z-index:8;display:flex;align-items:center;gap:11px;flex:none;
-  min-height:52px;padding:0 20px;border-bottom:1px solid rgba(154,188,255,.09);
-  background:rgba(7,12,22,.72);backdrop-filter:blur(18px);
-}
-.library-brand{display:flex;align-items:center;gap:9px;color:#d6e6ff;font-size:9px;font-weight:600;letter-spacing:2px}
-.library-brand i{width:6px;height:6px;border-radius:50%;background:#69d8ff;box-shadow:0 0 14px #43bffa}
-.library-tip{margin-left:auto;color:#6f809c;font-size:10px;white-space:nowrap}
-.library-viewport{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
-.library-viewport.dragging{cursor:grabbing}
-.library-viewport canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
-.library-vignette{
-  position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:linear-gradient(180deg,rgba(4,8,15,.38),transparent 16%,transparent 80%,rgba(4,8,15,.7)),
-             linear-gradient(90deg,rgba(4,8,15,.4),transparent 12%,transparent 88%,rgba(4,8,15,.4));
-}
-.library-help{
-  position:absolute;z-index:4;left:50%;bottom:15px;transform:translateX(-50%);
-  padding:6px 12px;border:1px solid rgba(156,195,255,.09);border-radius:20px;
-  color:#7587a4;background:rgba(6,11,20,.6);backdrop-filter:blur(10px);
-  font-size:9px;letter-spacing:.35px;white-space:nowrap;pointer-events:none;
-}
-.library-progress{
-  position:absolute;z-index:4;right:15px;top:50%;width:3px;height:110px;transform:translateY(-50%);
-  overflow:hidden;border-radius:4px;background:rgba(151,185,235,.1);pointer-events:none;
-}
-.library-progress-fill{position:absolute;left:0;right:0;top:0;height:12%;border-radius:4px;background:#75d8ff;box-shadow:0 0 9px #56c8ff;transition:height .15s,top .15s}
-.library-index{position:absolute;z-index:4;right:25px;top:calc(50% + 67px);color:#5e7392;font:8px ui-monospace,Consolas,monospace;letter-spacing:1px;pointer-events:none}
-.library-hover{
-  position:absolute;z-index:7;display:none;max-width:240px;padding:6px 9px;pointer-events:none;
-  border:1px solid rgba(127,207,255,.2);border-radius:7px;color:#dcebff;background:rgba(7,15,27,.9);
-  box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.library-selection{
-  position:absolute;z-index:7;left:20px;bottom:20px;width:min(330px,calc(100% - 40px));
-  padding:15px 16px;border:1px solid rgba(126,201,255,.18);border-radius:13px;
-  background:rgba(8,16,29,.84);backdrop-filter:blur(20px);box-shadow:0 16px 42px rgba(0,0,0,.36);
-  opacity:0;transform:translateY(15px);pointer-events:none;transition:.3s var(--ease);
-}
-.library-selection.show{opacity:1;transform:none;pointer-events:auto}
-.selection-kicker{color:#65d4ff;font-size:8px;letter-spacing:1.5px}
-.selection-name{margin:5px 0 11px;color:#eef6ff;font-size:15px;font-weight:600;word-break:break-word}
-.selection-actions{display:flex;gap:7px}
-.library-detail-overlay{
-  position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;
-  background:linear-gradient(90deg,transparent 15%,rgba(4,8,15,.28) 43%,rgba(4,8,15,.86) 100%);
-  transition:opacity .35s;
-}
-.library-detail-overlay.show{opacity:1;pointer-events:auto}
-.open-book{
-  position:absolute;right:20px;top:50%;width:min(570px,57%);max-height:calc(100% - 40px);overflow:auto;
-  display:grid;grid-template-columns:.78fr 1.22fr;min-height:310px;
-  border:1px solid rgba(147,196,255,.17);border-radius:15px;
-  background:rgba(9,16,28,.88);backdrop-filter:blur(26px);
-  box-shadow:-25px 25px 70px rgba(0,0,0,.46),inset 0 1px rgba(255,255,255,.05);
-  transform:translate(35px,-50%) rotateY(-8deg);transform-origin:right center;
-  transition:transform .5s var(--ease);scrollbar-width:thin;
-}
-.library-detail-overlay.show .open-book{transform:translate(0,-50%) rotateY(0)}
-.detail-cover{
-  position:relative;overflow:hidden;padding:24px 20px;display:flex;flex-direction:column;
-  color:#f2f7ff;background:linear-gradient(145deg,var(--book-dark),var(--book) 60%,var(--book-light));
-  border-right:1px solid rgba(255,255,255,.1);box-shadow:inset -12px 0 25px rgba(0,0,0,.16);
-}
-.detail-cover::after{content:'';position:absolute;left:11px;top:13px;bottom:13px;width:2px;border-radius:2px;background:var(--status);box-shadow:0 0 12px var(--status)}
-.detail-cover .eyebrow{font-size:8px;letter-spacing:1.8px;opacity:.65}
-.detail-cover h3{margin-top:38px;font-size:20px;line-height:1.35;word-break:break-word;letter-spacing:-.3px}
-.detail-cover .vol{margin-top:auto;font-size:8px;letter-spacing:1.4px;opacity:.58}
-.detail-page{padding:23px 23px 20px;color:#d9e5f5;background:linear-gradient(135deg,rgba(17,29,47,.94),rgba(8,15,26,.96))}
-.detail-page .label{font-size:8px;letter-spacing:1.5px;color:#72cfff;text-transform:uppercase}
-.detail-page .desc{margin-top:12px;font-size:11px;line-height:1.8;color:#9caec5}
-.detail-stats{display:flex;gap:18px;margin-top:18px;padding:12px 0;border-top:1px solid rgba(142,177,226,.1);border-bottom:1px solid rgba(142,177,226,.1)}
-.detail-stat b{display:block;font-size:19px;color:#edf6ff;line-height:1.1}
-.detail-stat span{font-size:8px;color:#71849f}
-.detail-agents{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px;max-height:82px;overflow:auto}
-.detail-agent{padding:2px 7px;border:1px solid rgba(129,169,220,.14);border-radius:5px;font-size:8px;color:#9db1ca;background:rgba(95,141,196,.05)}
-.detail-status{margin-top:13px;font-size:9px;font-weight:600;color:#72dcb2}
-.detail-status.warn{color:#ffd074}.detail-status.err{color:#ff8c94}
-.library-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
-.library-fallback{flex:1;overflow:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;align-content:start}
-.library-fallback button{padding:16px;text-align:left;color:#dcecff;border:1px solid #223650;border-radius:10px;background:#101b2b;cursor:pointer}
-
-@media(max-width:720px){
-  .library-tip{display:none}
-  .library-top{padding:0 14px}
-  .library-help{bottom:10px;font-size:8px}
-  .open-book{right:12px;width:calc(100% - 24px);max-height:calc(100% - 24px);grid-template-columns:1fr}
-  .detail-cover{min-height:135px}.detail-cover h3{margin-top:20px}
-  .library-detail-overlay{background:rgba(4,8,15,.75)}
-}
-
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
@@ -960,10 +969,10 @@ input[type=checkbox]:checked{animation:checkPop .24s var(--ease)}
         <button id="v-agent" onclick="setSkillView('agent')">按 Agent 看</button>
       </div>
       <div class="seg" id="skill-display-switch" aria-label="Skill 展示方式">
-        <button id="d-library" class="on" onclick="setSkillDisplay('library')">3D 书架</button>
+        <button id="d-galaxy" class="on" onclick="setSkillDisplay('galaxy')">3D 星图</button>
         <button id="d-list" onclick="setSkillDisplay('list')">列表</button>
       </div>
-      <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="renderSkills()">
+      <input id="q-skill" class="inp" placeholder="搜索 skill…" oninput="renderSkills()" onkeydown="skillSearchKey(event)">
       <span style="font-size:11.5px;color:var(--ink3)" id="skill-hint"></span>
       <span class="sp"></span>
       <button class="ghost" onclick="askDistribute()">同步 Skill</button>
@@ -1709,15 +1718,15 @@ function mountCell(ms){
 }
 
 let skillView = 'skill';
-let skillDisplay = 'library';
-let libraryRuntime = null;
+let skillDisplay = 'galaxy';
+let galaxyRuntime = null;
 const expandedAgents = new Set();
 
-function destroyLibrary(){
-  if (libraryRuntime){ libraryRuntime.dispose(); libraryRuntime = null; }
+function destroyGalaxy(){
+  if (galaxyRuntime){ galaxyRuntime.dispose(); galaxyRuntime = null; }
 }
 function setSkillView(v){
-  destroyLibrary();
+  destroyGalaxy();
   skillView = v;
   $('#v-skill').classList.toggle('on', v === 'skill');
   $('#v-agent').classList.toggle('on', v === 'agent');
@@ -1725,556 +1734,740 @@ function setSkillView(v){
   renderSkills();
 }
 function setSkillDisplay(v){
-  destroyLibrary();
+  destroyGalaxy();
   skillDisplay = v;
-  $('#d-library').classList.toggle('on', v === 'library');
+  $('#d-galaxy').classList.toggle('on', v === 'galaxy');
   $('#d-list').classList.toggle('on', v === 'list');
   renderSkills();
 }
-function resetLibrary(){ if (libraryRuntime) libraryRuntime.reset(); }
-function openLibraryBook(name){ if (libraryRuntime) libraryRuntime.select(name); }
-function libraryOpenSelected(){ if (libraryRuntime) libraryRuntime.open(); }
-function closeLibraryBook(immediate=false){ if (libraryRuntime) libraryRuntime.close(immediate); }
-
-const BOOK_COLORS = [
-  ['#287da0','#12384f','#4db8d2','#effaff'], ['#5969c9','#262f68','#8999ef','#f3f4ff'],
-  ['#377f75','#153e3c','#62b9a9','#edfff9'], ['#8a55b5','#40245f','#b982dc','#fff1ff'],
-  ['#3975ba','#19375f','#68a4e5','#eff7ff'], ['#a34f78','#52233e','#d77fa6','#fff0f7'],
-  ['#537e9e','#233d54','#83acc7','#f2faff'], ['#7564c8','#352c68','#a395ed','#f7f3ff'],
-  ['#318b91','#12454d','#5bc2c2','#eeffff'], ['#687caa','#2b3855','#96abd3','#f3f7ff']
-];
-function bookTheme(name){
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = ((h << 5) - h + name.charCodeAt(i)) | 0;
-  const c = BOOK_COLORS[Math.abs(h) % BOOK_COLORS.length];
-  return `--book:${c[0]};--book-dark:${c[1]};--book-light:${c[2]};--book-ink:${c[3]}`;
+function galaxyReset(){ if (galaxyRuntime) galaxyRuntime.reset(); }
+function galaxyNextMatch(){ if (galaxyRuntime) galaxyRuntime.nextMatch(); }
+function galaxyUnfocus(){ if (galaxyRuntime) galaxyRuntime.focus(-1); }
+function skillSearchKey(e){
+  if (e.key === 'Enter'){ if (galaxyRuntime) galaxyRuntime.nextMatch(); }
+  else if (e.key === 'Escape'){ e.target.value = ''; renderSkills(); if (galaxyRuntime) galaxyRuntime.focus(-1); }
 }
-function renderLibrary(classes, byName, desc, cen){
-  destroyLibrary();
-  const books = [];
-  classes.forEach(c => c.names.forEach(name => {
-    const ms = byName[name] || [];
-    const broken = ms.filter(m => m.kind === 'broken').length;
-    const copy = ms.filter(m => m.kind === 'copy').length;
-    const inC = cen.includes(name);
-    books.push({name,ms,broken,copy,inC,category:c.title,description:desc[name] || ''});
-  }));
-  $('#skill-hint').textContent = `${books.length} 本技能藏书 · ${S.mounts.length} 个挂载点`;
-  if (!books.length){ $('#skills-body').innerHTML = '<div class="empty">没有找到匹配的技能藏书</div>'; return; }
-  $('#skills-body').innerHTML = `<section class="skill-library">
-    <div class="library-top"><span class="library-brand"><i></i>SPATIAL LIBRARY</span>
-      <span class="chip">${books.length} 本藏书</span><span class="library-tip">单屏空间书柜 · 无横向滚动</span>
-      <button class="sm ghost" onclick="resetLibrary()">重置视角</button></div>
-    <div class="library-viewport" id="library-viewport">
-      <div class="library-vignette"></div>
-      <div class="library-hover" id="library-hover"></div>
-      <div class="library-selection" id="library-selection">
-        <div class="selection-kicker">BOOK FLOATING · 已取出</div><div class="selection-name" id="selection-name"></div>
-        <div class="selection-actions"><button class="sm primary" onclick="libraryOpenSelected()">翻开阅读</button>
-          <button class="sm ghost" onclick="closeLibraryBook()">放回书架</button></div>
-      </div>
-      <div class="library-detail-overlay" id="library-detail-overlay"></div>
-      <div class="library-progress" id="library-progress"><div class="library-progress-fill" id="library-progress-fill"></div></div>
-      <div class="library-index" id="library-index">01 / ${String(Math.max(1,Math.ceil(books.length/10))).padStart(2,'0')}</div>
-      <div class="library-help">悬停书脊向前弹出 · 拖动旋转 · 滚轮浏览 · 点击取书 · 再点翻开</div>
+
+const STAR_CATS = ['核心与编排','软件工程','架构','调试排障','测试','安全','科学研究','AI 与机器学习','计算机视觉','数学','前端','三维渲染','项目专用'];
+const STAR_STATUS = {warn:'#ffc46b', err:'#ff6b78'};
+const strHash = s => { let h = 0; for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); };
+const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+const starStatusOf = it => (!it.inC || it.broken) ? 'err' : it.copy ? 'warn' : 'ok';
+// 正常星按分类取色（青→蓝→紫→品红，避开琥珀/红这两种状态色）
+const starHueOf = it => { const i = STAR_CATS.indexOf(it.category); return i < 0 ? 205 : Math.round(160 + i * 140 / 12); };
+const starCss = (it, a) => {
+  const st = starStatusOf(it);
+  if (st !== 'ok'){ const c = hexRgb(STAR_STATUS[st]).map(v => Math.round(v * 255)); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+  return `hsla(${starHueOf(it)},92%,64%,${a})`;
+};
+
+function galaxySignature(items){
+  return items.map(s => `${s.name}|${s.inC ? 1 : 0}|${s.broken}|${s.copy}|${s.ms.length}|${strHash(s.description)}`).join('\n');
+}
+function galaxyHint(items, info){
+  const base = `${items.length} 颗技能星 · ${S.mounts.length} 个挂载点`;
+  if (!info || !info.query) return base;
+  if (!info.total) return `没有匹配「${info.query}」的星星`;
+  return `匹配 ${info.total} 颗 · 当前 ${info.index + 1}/${info.total}：${info.name}（回车切下一个）`;
+}
+
+function renderGalaxy(items){
+  const sig = galaxySignature(items);
+  if (galaxyRuntime && $('#galaxy-viewport') && galaxyRuntime.signature === sig){
+    galaxyRuntime.setQuery($('#q-skill').value || '');
+    return;
+  }
+  destroyGalaxy();
+  if (!items.length){ $('#skills-body').innerHTML = '<div class="empty">没有技能星</div>'; return; }
+  $('#skills-body').innerHTML = `<section class="galaxy">
+    <div class="galaxy-top"><span class="galaxy-brand"><i></i>SKILL GALAXY</span>
+      <span class="chip">${items.length} 颗技能星</span>
+      <span class="galaxy-legend">
+        <span><i style="width:26px;border-radius:3px;background:linear-gradient(90deg,hsl(160,92%,64%),hsl(230,92%,64%),hsl(300,92%,64%))"></i>颜色 = 分类</span>
+        <span><i style="background:${STAR_STATUS.warn};box-shadow:0 0 8px ${STAR_STATUS.warn}"></i>有副本</span>
+        <span><i style="background:${STAR_STATUS.err};box-shadow:0 0 8px ${STAR_STATUS.err}"></i>异常</span></span>
+      <span class="galaxy-tip">大小 = 挂载数 · 名字相近的技能聚成一团</span>
+      <button class="sm ghost" onclick="galaxyReset()">重置视角</button></div>
+    <div class="galaxy-viewport" id="galaxy-viewport">
+      <div class="galaxy-vignette"></div>
+      <div class="galaxy-reticle" id="galaxy-reticle"></div>
+      <div class="galaxy-label" id="galaxy-label"></div>
+      <div class="galaxy-labels" id="galaxy-labels"></div>
+      <div class="galaxy-hover" id="galaxy-hover"></div>
+      <div class="galaxy-detail-overlay" id="galaxy-detail-overlay"></div>
+      <div class="galaxy-help">拖动旋转 · 滚轮缩放 · 搜索命中全部标名，最佳命中飞到屏幕中心（回车切下一个）· 点击星星只聚焦看名字，再点一次看详情</div>
     </div></section>`;
   if (!window.THREE){
-    $('#library-viewport').innerHTML = `<div class="library-fallback">${books.map(b =>
-      `<button onclick="setSkillDisplay('list')"><strong>${esc(b.name)}</strong><br><span>${esc(b.category)} · 切换到列表管理</span></button>`).join('')}</div>`;
+    $('#galaxy-viewport').innerHTML = `<div class="galaxy-fallback">${items.map(s =>
+      `<button onclick="setSkillDisplay('list')"><strong>${esc(s.name)}</strong><br><span>${esc(s.category)} · 切换到列表管理</span></button>`).join('')}</div>`;
     return;
   }
   requestAnimationFrame(() => {
-    if (skillDisplay === 'library' && $('#library-viewport')) initLibrary3D(books);
+    if (skillDisplay === 'galaxy' && $('#galaxy-viewport')) initGalaxy(items, sig);
   });
 }
 
-function initLibrary3D(data){
-  const host = $('#library-viewport');
+function initGalaxy(items, signature){
+  const host = $('#galaxy-viewport');
   if (!host) return;
   const T = window.THREE;
-  const renderer = new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.75));
-  renderer.setClearColor(0x000000,0);
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  const renderer = new T.WebGLRenderer({antialias:true, alpha:false, powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x03050b, 1);
   host.prepend(renderer.domElement);
-  renderer.domElement.setAttribute('aria-label','可交互的三维技能书柜');
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', '可交互的三维技能星图');
 
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(36,1,.1,150);
-  const world = new T.Group();
-  const shelf = new T.Group();
-  scene.add(world); world.add(shelf);
-  scene.add(new T.HemisphereLight(0xb9dcff,0x07101c,1.65));
-  const key = new T.DirectionalLight(0xffffff,2.25); key.position.set(5,8,11); scene.add(key);
-  const cyan = new T.PointLight(0x42cfff,25,28); cyan.position.set(-7,3,7); scene.add(cyan);
-  const violet = new T.PointLight(0x8a68ff,18,25); violet.position.set(7,-4,5); scene.add(violet);
+  const camera = new T.PerspectiveCamera(45, 1, .1, 1500);
+  const galaxy = new T.Group();
+  galaxy.rotation.x = T.MathUtils.degToRad(24);
+  scene.add(galaxy);
+  const lcg = seed0 => { let s = seed0 >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+  const rnd = lcg(0x51a7e);
+  const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  const starPositions = new Float32Array(360 * 3);
-  for (let i=0;i<360;i++){
-    starPositions[i*3] = (Math.random()-.5)*48;
-    starPositions[i*3+1] = (Math.random()-.5)*32;
-    starPositions[i*3+2] = -5-Math.random()*28;
+  // ---------- 布局：名字相近的技能聚成一团，团沿三条旋臂按弧长依次排开 ----------
+  // 这样搜一个技能时，镜头只需在它所属的星团附近移动，不必横跨整条银河。
+  const N = items.length;
+  const ARMS = 3, R0 = 3, R1 = 27, WIND = 5.4, DISK_HALF = R1 * 1.28;
+  const armPoint = (arm, t) => {
+    const r = R0 + t * (R1 - R0), a = arm * (Math.PI * 2 / ARMS) + t * WIND;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  const SAMPLES = 600, armCum = [], armLen = [];
+  for (let arm = 0; arm < ARMS; arm++){
+    const c = [0]; let prev = armPoint(arm, 0);
+    for (let s = 1; s <= SAMPLES; s++){
+      const p = armPoint(arm, s / SAMPLES);
+      c.push(c[s - 1] + Math.hypot(p[0] - prev[0], p[1] - prev[1])); prev = p;
+    }
+    armCum.push(c); armLen.push(c[SAMPLES]);
   }
-  const starGeo = new T.BufferGeometry(); starGeo.setAttribute('position',new T.BufferAttribute(starPositions,3));
-  const stars = new T.Points(starGeo,new T.PointsMaterial({color:0x8bc7ff,size:.035,transparent:true,opacity:.55}));
-  scene.add(stars);
-
-  const columns = host.clientWidth < 650 ? 12 : host.clientWidth < 950 ? 18 : 22;
-  const rows = Math.ceil(data.length / columns);
-  const xStep = .29, yStep = 2.2, visibleRows = 3;
-  const rowY = row => 2.15 - row * yStep;
-  const maxScroll = Math.max(0,(rows-visibleRows)*yStep);
-  let scrollTarget = 0, targetRotX = -.025, targetRotY = -.045;
-  world.rotation.set(targetRotX,targetRotY,0);
-
-  // 完整的现代柜体：窄缝隔板、连续侧板、背板、顶板和底座。
-  const shelfWidth = columns*xStep + .56;
-  const boardMat = new T.MeshStandardMaterial({color:0x182636,metalness:.68,roughness:.3});
-  const frameMat = new T.MeshStandardMaterial({color:0x101b28,metalness:.76,roughness:.26});
-  const backMat = new T.MeshStandardMaterial({color:0x172b3f,metalness:.25,roughness:.52,side:T.DoubleSide});
-  const glowMat = new T.MeshBasicMaterial({color:0x65d9ff,transparent:true,opacity:.34});
-  for (let row=0;row<rows;row++){
-    const board = new T.Mesh(new T.BoxGeometry(shelfWidth,.1,1.72),boardMat);
-    board.position.set(0,rowY(row)-.94,.08); shelf.add(board);
-    const strip = new T.Mesh(new T.BoxGeometry(shelfWidth-.2,.018,.035),glowMat);
-    strip.position.set(0,rowY(row)-.91,.955); shelf.add(strip);
-  }
-  const topY = rowY(0)+1.12;
-  const bottomY = rowY(rows-1)-1.02;
-  const fullHeight = topY-bottomY;
-  const middleY = (topY+bottomY)/2;
-  const back = new T.Mesh(new T.PlaneGeometry(shelfWidth-.12,fullHeight-.12),backMat);
-  back.position.set(0,middleY,-.8); shelf.add(back);
-  [-1,1].forEach(side => {
-    const post = new T.Mesh(new T.BoxGeometry(.12,fullHeight,1.78),frameMat);
-    post.position.set(side*(shelfWidth/2-.06),middleY,.06); shelf.add(post);
+  const tAtLen = (arm, s) => {
+    const c = armCum[arm]; let lo = 0, hi = SAMPLES;
+    while (lo < hi){ const mid = (lo + hi) >> 1; if (c[mid] < s) lo = mid + 1; else hi = mid; }
+    return lo / SAMPLES;
+  };
+  const prefixOf = n => n.toLowerCase().split(/[-_]+/)[0] || n.toLowerCase();
+  const groupMap = new Map();
+  items.forEach((it, i) => { const k = prefixOf(it.name); if (!groupMap.has(k)) groupMap.set(k, []); groupMap.get(k).push(i); });
+  const groups = [...groupMap.values()].sort((a, b) => items[a[0]].name < items[b[0]].name ? -1 : 1);
+  const K = groups.length;
+  const base = new Float32Array(N * 3), pos = new Float32Array(N * 3);
+  const starScale = new Float32Array(N), aPhase = new Float32Array(N), aBoost = new Float32Array(N);
+  const aDim = new Float32Array(N), baseRot = new Float32Array(N), spin = new Float32Array(N);
+  let spacing = 0;
+  groups.forEach((g, k) => {
+    const arm = Math.min(ARMS - 1, Math.floor(k * ARMS / K));
+    const first = groups.findIndex((_, j) => Math.floor(j * ARMS / K) === arm);
+    const count = groups.filter((_, j) => Math.floor(j * ARMS / K) === arm).length;
+    const m = k - first;
+    spacing = armLen[arm] / count;
+    const [cx, cz] = armPoint(arm, tAtLen(arm, (m + 0.5) / count * armLen[arm]));
+    const rc = 0.55 * Math.sqrt(g.length) + 0.35;
+    const pts = [];
+    g.forEach(idx => {
+      // 最佳候选采样：团内星点尽量散开，不叠在一起
+      let best = null, bestD = -1;
+      for (let c = 0; c < 14; c++){
+        const rr = rc * Math.sqrt(rnd()), th = rnd() * Math.PI * 2;
+        const p = [cx + Math.cos(th) * rr, cz + Math.sin(th) * rr];
+        let d = Infinity; pts.forEach(q => { d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); });
+        if (d > bestD){ bestD = d; best = p; }
+      }
+      pts.push(best);
+      base[idx * 3] = best[0]; base[idx * 3 + 1] = (rnd() - 0.5) * 0.9; base[idx * 3 + 2] = best[1];
+      starScale[idx] = 1.15 + 0.3 * Math.log2(1 + items[idx].ms.length);
+      aPhase[idx] = rnd(); baseRot[idx] = rnd() * Math.PI * 2;
+      spin[idx] = (rnd() < 0.5 ? -1 : 1) * (0.03 + rnd() * 0.09);
+    });
   });
-  const canopy = new T.Mesh(new T.BoxGeometry(shelfWidth,.12,1.78),frameMat);
-  canopy.position.set(0,topY,.06); shelf.add(canopy);
-  const base = new T.Mesh(new T.BoxGeometry(shelfWidth+.1,.18,1.86),frameMat);
-  base.position.set(0,bottomY,.08); shelf.add(base);
 
-  const maxAniso = Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  function canvasTexture(canvas){
-    const texture = new T.CanvasTexture(canvas);
-    texture.colorSpace = T.SRGBColorSpace; texture.anisotropy = maxAniso;
-    return texture;
-  }
-  function grain(ctx,w,h,amount,alpha){
-    for (let i=0;i<amount;i++){
-      ctx.fillStyle=`rgba(${Math.random()>.5?'255,255,255':'0,0,0'},${(Math.random()*alpha).toFixed(3)})`;
-      ctx.fillRect(Math.random()*w,Math.random()*h,1.4,1.4);
-    }
-  }
-  const grainCanvas=document.createElement('canvas'); grainCanvas.width=grainCanvas.height=128;
-  const grainCtx=grainCanvas.getContext('2d'); grain(grainCtx,128,128,2600,.5);
-  const grainTex=new T.CanvasTexture(grainCanvas);
-  grainTex.wrapS=grainTex.wrapT=T.RepeatWrapping; grainTex.repeat.set(2,3);
-
-  const pagesCanvas=document.createElement('canvas'); pagesCanvas.width=128; pagesCanvas.height=512;
-  const pagesCtx=pagesCanvas.getContext('2d');
-  pagesCtx.fillStyle='#efece4'; pagesCtx.fillRect(0,0,128,512);
-  for (let y=0;y<512;y+=2){
-    pagesCtx.fillStyle=`rgba(96,88,70,${(.04+Math.random()*.16).toFixed(3)})`;
-    pagesCtx.fillRect(0,y,128,1);
-  }
-  const pagesTex=canvasTexture(pagesCanvas);
-
-  const statusColorOf = book => book.broken || !book.inC ? '#ff8c94' : book.copy ? '#ffd074' : '#79f0c1';
-  function spineTexture(book,index,color){
-    const W=256,H=1024;
-    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
-    const ctx=canvas.getContext('2d');
-    const grad=ctx.createLinearGradient(0,0,0,H);
-    grad.addColorStop(0,color[2]); grad.addColorStop(.3,color[0]); grad.addColorStop(1,color[1]);
-    ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-    grain(ctx,W,H,9000,.16);
-    // 书脊两侧的弧形阴影，强化圆柱体积感
-    const edgeL=ctx.createLinearGradient(0,0,64,0);
-    edgeL.addColorStop(0,'rgba(0,0,0,.55)'); edgeL.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=edgeL; ctx.fillRect(0,0,64,H);
-    const edgeR=ctx.createLinearGradient(W,0,W-64,0);
-    edgeR.addColorStop(0,'rgba(0,0,0,.55)'); edgeR.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=edgeR; ctx.fillRect(W-64,0,64,H);
-    const sheen=ctx.createLinearGradient(0,0,W,0);
-    sheen.addColorStop(.32,'rgba(255,255,255,0)'); sheen.addColorStop(.5,'rgba(255,255,255,.13)'); sheen.addColorStop(.68,'rgba(255,255,255,0)');
-    ctx.fillStyle=sheen; ctx.fillRect(0,0,W,H);
-    // 烫金装饰线
-    [64,H-64].forEach(y=>{
-      ctx.fillStyle='rgba(232,209,158,.9)'; ctx.fillRect(34,y,W-68,3);
-      ctx.fillStyle='rgba(232,209,158,.4)'; ctx.fillRect(34,y+9,W-68,1.5);
-    });
-    ctx.textAlign='center';
-    ctx.fillStyle='rgba(255,255,255,.68)'; ctx.font='26px Segoe UI, sans-serif';
-    ctx.fillText('S K I L L',W/2,140);
-    ctx.font='22px Segoe UI, sans-serif'; ctx.fillStyle='rgba(255,255,255,.5)';
-    ctx.fillText(String(index+1).padStart(3,'0'),W/2,H-108);
-    // 逐字竖排：每个字母/汉字都保持正向，不再把整行书名横放后旋转。
-    const chars=[...book.name];
-    let columnsText=[chars];
-    if (chars.length>14){
-      const middle=Math.ceil(chars.length/2);
-      const breaks=[];
-      chars.forEach((ch,i)=>{ if ((ch==='-'||ch==='_') && i>4 && i<chars.length-5) breaks.push(i+1); });
-      const split=breaks.length?breaks.reduce((a,b)=>Math.abs(b-middle)<Math.abs(a-middle)?b:a):middle;
-      columnsText=[chars.slice(0,split),chars.slice(split)];
-    }
-    const areaTop=192, areaBottom=H-220;
-    const maxChars=Math.max(...columnsText.map(part=>part.length));
-    const fontSize=Math.max(25,Math.min(58,Math.floor((areaBottom-areaTop)/maxChars*.94)));
-    const step=Math.min(fontSize*1.02,(areaBottom-areaTop)/maxChars);
-    ctx.font=`700 ${fontSize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
-    ctx.textBaseline='middle';
-    columnsText.forEach((part,columnIndex)=>{
-      const x=columnsText.length===1?W/2:columnIndex===0?W*.31:W*.69;
-      const startY=(areaTop+areaBottom-(part.length-1)*step)/2;
-      part.forEach((ch,i)=>{
-        const y=startY+i*step;
-        ctx.lineWidth=Math.max(2,fontSize*.07); ctx.strokeStyle='rgba(0,0,0,.52)';
-        ctx.strokeText(ch,x,y);
-        ctx.fillStyle='#f7fbff'; ctx.fillText(ch,x,y);
-      });
-    });
-    ctx.textBaseline='alphabetic';
-    // 底部状态标记
-    ctx.fillStyle=statusColorOf(book);
-    ctx.beginPath(); ctx.arc(W/2,H-176,11,0,Math.PI*2); ctx.fill();
-    return canvasTexture(canvas);
-  }
-  function coverTexture(book,index,color){
-    const W=512,H=768;
-    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
-    const ctx=canvas.getContext('2d');
-    const grad=ctx.createLinearGradient(0,0,W,H);
-    grad.addColorStop(0,color[2]); grad.addColorStop(.45,color[0]); grad.addColorStop(1,color[1]);
-    ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
-    grain(ctx,W,H,12000,.14);
-    ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=2; ctx.strokeRect(28,28,W-56,H-56);
-    ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=1; ctx.strokeRect(38,38,W-76,H-76);
-    ctx.fillStyle='rgba(255,255,255,.65)'; ctx.font='20px Segoe UI, sans-serif';
-    ctx.fillText('SKILLS MANAGER · COLLECTION',56,96);
-    ctx.fillStyle=statusColorOf(book); ctx.fillRect(56,124,72,5);
-    ctx.fillStyle='#f7fbff';
-    const words=book.name.split(/[-_\s]+/).filter(Boolean);
-    let size=54; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`;
-    const lines=[]; let line='';
-    const layout=()=>{ lines.length=0; line='';
-      words.forEach(word=>{
-        const next=line?`${line}-${word}`:word;
-        if (ctx.measureText(next).width>W-124 && line){ lines.push(line); line=word; } else line=next;
-      });
-      if (line) lines.push(line);
+  // ---------- 技能星：每颗一张独立贴图，按名字取 8 种星形之一 ----------
+  function starTexture(it, kind){
+    const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    const cx = S / 2, cy = S / 2;
+    g.globalCompositeOperation = 'lighter';
+    const col = a => starCss(it, a);
+    let grd = g.createRadialGradient(cx, cy, 0, cx, cy, S * 0.48);
+    grd.addColorStop(0, col(0.55)); grd.addColorStop(0.16, col(0.26));
+    grd.addColorStop(0.45, col(0.07)); grd.addColorStop(1, col(0));
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+    const ray = (deg, len, wid, a) => {
+      g.save(); g.translate(cx, cy); g.rotate(deg * Math.PI / 180);
+      const lg = g.createLinearGradient(0, 0, len, 0);
+      lg.addColorStop(0, `rgba(255,255,255,${a})`);
+      lg.addColorStop(0.3, col(a * 0.75)); lg.addColorStop(1, col(0));
+      g.fillStyle = lg;
+      g.beginPath(); g.moveTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.closePath(); g.fill();
+      g.restore();
     };
-    layout();
-    while (lines.length>5 && size>32){ size-=4; ctx.font=`700 ${size}px 'Segoe UI','Microsoft YaHei',sans-serif`; layout(); }
-    lines.slice(0,6).forEach((text,i)=>ctx.fillText(text,56,300+i*(size+16),W-112));
-    ctx.fillStyle='rgba(255,255,255,.6)'; ctx.font='22px Segoe UI, sans-serif';
-    ctx.fillText(`${book.ms.length} AGENTS · VOL.${String(index+1).padStart(3,'0')}`,56,H-92);
-    const sheen=ctx.createLinearGradient(0,0,W,H*.7);
-    sheen.addColorStop(.35,'rgba(255,255,255,0)'); sheen.addColorStop(.5,'rgba(255,255,255,.09)'); sheen.addColorStop(.65,'rgba(255,255,255,0)');
-    ctx.fillStyle=sheen; ctx.fillRect(0,0,W,H);
-    return canvasTexture(canvas);
+    const core = (x, y, r, a) => {
+      const cg = g.createRadialGradient(x, y, 0, x, y, r);
+      cg.addColorStop(0, `rgba(255,255,255,${a})`);
+      cg.addColorStop(0.5, `rgba(255,255,255,${a * 0.8})`); cg.addColorStop(1, col(0));
+      g.fillStyle = cg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    };
+    const dot = (x, y, r, a) => { g.fillStyle = col(a); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); core(x, y, r * 0.85, a); };
+    const n = it.ms.length;
+    switch (kind){
+      case 0:   // 四芒星
+        [0, 90, 180, 270].forEach(d => ray(d, 58, 4.6, 0.95));
+        [45, 135, 225, 315].forEach(d => ray(d, 27, 2.6, 0.5));
+        core(cx, cy, 11, 1); break;
+      case 1:   // 六芒星
+        for (let k = 0; k < 6; k++) ray(k * 60, 52, 4, 0.9);
+        core(cx, cy, 10, 1); break;
+      case 2:   // 八芒星
+        for (let k = 0; k < 8; k++) ray(k * 45, k % 2 ? 30 : 57, k % 2 ? 2.6 : 3.8, k % 2 ? 0.6 : 0.95);
+        core(cx, cy, 10.5, 1); break;
+      case 3: { // 带环星：小卫星数量 = 挂载数（最多 4 颗）
+        [0, 90, 180, 270].forEach(d => ray(d, 40, 3.4, 0.8));
+        g.save(); g.translate(cx, cy); g.rotate(-0.38);
+        g.strokeStyle = col(0.35); g.lineWidth = 5;
+        g.beginPath(); g.ellipse(0, 0, 44, 14, 0, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = col(0.85); g.lineWidth = 2;
+        g.beginPath(); g.ellipse(0, 0, 44, 14, 0, 0, Math.PI * 2); g.stroke();
+        const moons = Math.min(4, n);
+        for (let m = 0; m < moons; m++){
+          const a = m / Math.max(1, moons) * Math.PI * 2 + 0.6;
+          dot(Math.cos(a) * 44, Math.sin(a) * 14, 3.4, 0.9);
+        }
+        g.restore();
+        core(cx, cy, 10, 1); break;
+      }
+      case 4: { // 双星
+        ray(0, 50, 3.6, 0.85); ray(180, 50, 3.6, 0.85); ray(90, 24, 2.4, 0.5); ray(270, 24, 2.4, 0.5);
+        g.strokeStyle = col(0.35); g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(cx - 5, cy + 3); g.lineTo(cx + 17, cy - 10); g.stroke();
+        core(cx - 5, cy + 3, 10.5, 1);
+        core(cx + 17, cy - 10, 6.5, 0.95); break;
+      }
+      case 5: { // 星团星：主星带几颗伴星
+        [45, 135, 225, 315].forEach(d => ray(d, 30, 2.6, 0.55));
+        core(cx, cy, 9.5, 1);
+        const k = 3 + (strHash(it.name) >> 3) % 3;
+        for (let m = 0; m < k; m++){
+          const a = m / k * Math.PI * 2 + 0.9, rr = 24 + (m * 7) % 5 * 3;
+          dot(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 2.6 + m % 2, 0.85);
+        }
+        break;
+      }
+      case 6: { // 菱形星
+        [0, 90, 180, 270].forEach(d => ray(d, 60, 2.4, 0.9));
+        g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4);
+        const dg = g.createRadialGradient(0, 0, 0, 0, 0, 15);
+        dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.6, col(0.85)); dg.addColorStop(1, col(0));
+        g.fillStyle = dg; g.fillRect(-11, -11, 22, 22);
+        g.restore(); break;
+      }
+      default: { // 星云星
+        [[-12, -8, 30], [14, 6, 26], [-4, 14, 22]].forEach(([dx, dy, r]) => {
+          const ng = g.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r);
+          ng.addColorStop(0, col(0.3)); ng.addColorStop(1, col(0));
+          g.fillStyle = ng; g.beginPath(); g.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); g.fill();
+        });
+        [20, 110, 200, 290].forEach(d => ray(d, 34, 2.6, 0.6));
+        core(cx, cy, 8.5, 1);
+      }
+    }
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    return tex;
   }
-  function printPage(ctx,book,W,H,titleSize,bodySize){
-    ctx.fillStyle='#f4f0e6'; ctx.fillRect(0,0,W,H);
-    grain(ctx,W,H,5000,.05);
-    ctx.fillStyle='#33404f'; ctx.font=`700 ${titleSize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
-    ctx.fillText(book.name,46,100,W-92);
-    ctx.fillStyle='#b08a4a'; ctx.fillRect(46,126,64,3);
-    ctx.fillStyle='#5d6672'; ctx.font=`${bodySize}px 'Segoe UI','Microsoft YaHei',sans-serif`;
-    const text=book.description || '这本 Skill 还没有填写说明。';
-    const chars=[...text]; let line='',y=196;
-    const lineH=bodySize*1.65;
-    chars.forEach(ch=>{
-      if (ctx.measureText(line+ch).width>W-104 || ch==='\n'){ ctx.fillText(line,46,y); y+=lineH; line=ch==='\n'?'':ch; }
-      else line+=ch;
-    });
-    if (line && y<H-110) ctx.fillText(line,46,y);
-    // 页脚
-    ctx.strokeStyle='rgba(90,100,115,.25)'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(46,H-92); ctx.lineTo(W-46,H-92); ctx.stroke();
-    ctx.fillStyle='rgba(90,100,115,.55)'; ctx.font='18px Segoe UI, sans-serif';
-    ctx.fillText('SKILLS MANAGER · SPATIAL LIBRARY',46,H-58);
-  }
-  function innerTexture(book){
-    const W=512,H=768;
-    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
-    printPage(canvas.getContext('2d'),book,W,H,34,24);
-    return canvasTexture(canvas);
-  }
-  function pageTexture(book){
-    const W=512,H=768;
-    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
-    printPage(canvas.getContext('2d'),book,W,H,30,22);
-    return canvasTexture(canvas);
-  }
-
-  // 圆角封面（带轻微倒角，让边缘能接到高光）
-  const coverGeoCache=new Map();
-  function coverGeometry(d,h,flip){
-    const key=`${d.toFixed(3)}|${h.toFixed(3)}|${flip?1:0}`;
-    if (coverGeoCache.has(key)) return coverGeoCache.get(key);
-    const w=d,r=.05,x=-w/2,y=-h/2;
-    const shape=new T.Shape();
-    shape.moveTo(x+r,y);
-    shape.lineTo(x+w-r,y); shape.quadraticCurveTo(x+w,y,x+w,y+r);
-    shape.lineTo(x+w,y+h-r); shape.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-    shape.lineTo(x+r,y+h); shape.quadraticCurveTo(x,y+h,x,y+h-r);
-    shape.lineTo(x,y+r); shape.quadraticCurveTo(x,y,x+r,y);
-    const geo=new T.ExtrudeGeometry(shape,{depth:.02,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:2,steps:1,curveSegments:5});
-    geo.rotateY(flip?-Math.PI/2:Math.PI/2);
-    coverGeoCache.set(key,geo); return geo;
-  }
-  const headbandGeo=new T.CylinderGeometry(.013,.013,1,8); headbandGeo.rotateZ(Math.PI/2);
-  const headbandMat=new T.MeshStandardMaterial({color:0xc9a86a,metalness:.65,roughness:.35});
-  const rim=new T.DirectionalLight(0x9fd8ff,1.1); rim.position.set(-6,3,-4); scene.add(rim);
-
-  const clickTargets = [], bookGroups = [];
-  data.forEach((book,index) => {
-    let hash=0; for (let i=0;i<book.name.length;i++) hash=((hash<<5)-hash+book.name.charCodeAt(i))|0;
-    const color=BOOK_COLORS[Math.abs(hash)%BOOK_COLORS.length];
-    const row=Math.floor(index/columns), col=index%columns;
-    const inRow=Math.min(columns,data.length-row*columns);
-    const t=.22+(index%4)*.018, h=1.58+(index%5)*.075, d=1.04+(index%3)*.055;
-    const r=t*.5;
-    const group=new T.Group();
-    const cloth={metalness:.06,roughness:.52,clearcoat:.32,clearcoatRoughness:.42,bumpMap:grainTex,bumpScale:.0035};
-    const spineMat=new T.MeshPhysicalMaterial({...cloth,map:spineTexture(book,index,color),emissive:new T.Color(color[0]),emissiveIntensity:0,side:T.DoubleSide});
-    const coverMat=new T.MeshPhysicalMaterial({...cloth,color:color[0]});
-    const darkMat=new T.MeshPhysicalMaterial({...cloth,color:color[1]});
-    const pagesMat=new T.MeshStandardMaterial({map:pagesTex,roughness:.92,metalness:0});
-    // 书页芯
-    const pagesMats=[new T.MeshStandardMaterial({map:pageTexture(book),roughness:.9}),pagesMat,pagesMat,pagesMat,pagesMat,pagesMat];
-    const pages=new T.Mesh(new T.BoxGeometry(t-.05,h-.07,d-.1),pagesMats);
-    pages.position.z=-.035; group.add(pages);
-    // 圆弧书脊，书名直接印在书脊上
-    const spine=new T.Mesh(new T.CylinderGeometry(r,r,h,20,1,true,-Math.PI/2,Math.PI),spineMat);
-    spine.position.z=d/2-r*.6; group.add(spine);
-    // 前后封面 + 封面印刷 + 内页
-    const frontPivot=new T.Group(); frontPivot.position.set(t/2+.012,0,d/2-.012);
-    const front=new T.Mesh(coverGeometry(d,h,false),coverMat);
-    front.position.z=-d/2;
-    const coverArt=new T.Mesh(new T.PlaneGeometry(d-.03,h-.03),new T.MeshPhysicalMaterial({map:coverTexture(book,index,color),metalness:.05,roughness:.46,clearcoat:.4,clearcoatRoughness:.3}));
-    coverArt.rotation.y=Math.PI/2; coverArt.position.set(.03,0,-d/2);
-    const innerArt=new T.Mesh(new T.PlaneGeometry(d-.06,h-.06),new T.MeshStandardMaterial({map:innerTexture(book),roughness:.9}));
-    innerArt.rotation.y=-Math.PI/2; innerArt.position.set(-.008,0,-d/2);
-    frontPivot.add(front,coverArt,innerArt); group.add(frontPivot);
-    const back=new T.Mesh(coverGeometry(d,h,true),darkMat); back.position.x=-t/2-.012; group.add(back);
-    // 书脊上下堵头布
-    [-1,1].forEach(s=>{
-      const band=new T.Mesh(headbandGeo,headbandMat);
-      band.scale.x=t*.82; band.position.set(0,s*(h/2-.035),d/2-r*.35); group.add(band);
-    });
-    group.position.set((col-(inRow-1)/2)*xStep,rowY(row)-.88+h/2,.02+(index%3)*.02);
-    const baseRotY=0, baseRotZ=0;
-    group.rotation.set(0,baseRotY,baseRotZ);
-    group.userData={data:book,index,frontPivot,spineMat,baseRotY,baseRotZ,baseParent:shelf,basePosition:group.position.clone(),baseQuaternion:group.quaternion.clone(),baseScale:group.scale.clone()};
-    // 隐形热区：填满整个书位，点在书的空隙上也能命中
-    const hitbox=new T.Mesh(new T.BoxGeometry(xStep*.98,h+.06,d+.5),new T.MeshBasicMaterial({visible:false}));
-    hitbox.position.z=.1;
-    group.add(hitbox);
-    [pages,spine,front,coverArt,back,hitbox].forEach(mesh => { mesh.userData.book=group; clickTargets.push(mesh); });
-    shelf.add(group); bookGroups.push(group);
+  const stars = items.map((it, i) => {
+    const mat = new T.SpriteMaterial({map:starTexture(it, strHash(it.name) % 8), transparent:true,
+      depthTest:false, depthWrite:false, blending:T.AdditiveBlending});
+    const sp = new T.Sprite(mat);
+    sp.scale.setScalar(starScale[i]);
+    galaxy.add(sp);
+    return sp;
   });
 
-  const raycaster=new T.Raycaster(), pointer=new T.Vector2();
-  const tooltip=$('#library-hover'), selectionCard=$('#library-selection'), overlay=$('#library-detail-overlay');
-  const progress=$('#library-progress'), progressFill=$('#library-progress-fill'), indexLabel=$('#library-index');
-  let selected=null, stage='', coverTarget=0, detailTimer=null, raf=0, disposed=false;
-  let down=null, dragged=false;
-  let hoveredBook=null;
-  const targetPosition=new T.Vector3(), targetScale=new T.Vector3(), targetQuaternion=new T.Quaternion();
+  // ---------- 远景星空 ----------
+  const VERT = `
+    attribute float aSize; attribute float aPhase;
+    attribute vec3 aColor;
+    uniform float uTime; uniform float uScale; uniform float uMin; uniform float uGain;
+    varying vec3 vColor; varying float vAlpha;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float tw = 0.82 + 0.18 * sin(uTime * (0.9 + aPhase * 1.6) + aPhase * 43.0);
+      gl_PointSize = max(uMin, aSize * uScale / -mv.z);
+      vColor = aColor * uGain;
+      vAlpha = tw;
+    }`;
+  const FRAG = `
+    varying vec3 vColor; varying float vAlpha;
+    void main(){
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      if (d > 1.0) discard;
+      float core = smoothstep(0.3, 0.0, d);
+      float halo = pow(1.0 - d, 3.2);
+      gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.6), (core + halo * 0.7) * vAlpha);
+    }`;
+  const BG = 3200;
+  const bgPos = new Float32Array(BG * 3), bgSize = new Float32Array(BG), bgPhase = new Float32Array(BG);
+  const bgColor = new Float32Array(BG * 3);
+  const brnd = lcg(0xb16b00b5);
+  for (let i = 0; i < BG; i++){
+    const u = brnd() * 2 - 1, th = brnd() * Math.PI * 2, rr = 210 + brnd() * 360;
+    const s = Math.sqrt(1 - u * u);
+    bgPos[i * 3] = rr * s * Math.cos(th); bgPos[i * 3 + 1] = rr * u; bgPos[i * 3 + 2] = rr * s * Math.sin(th);
+    bgSize[i] = 0.45 + Math.pow(brnd(), 3) * 2.1;
+    bgPhase[i] = brnd();
+    const tint = brnd();
+    const c = tint < 0.6 ? [0.72, 0.82, 1] : tint < 0.85 ? [1, 0.93, 0.82] : [0.82, 0.74, 1];
+    bgColor[i * 3] = c[0]; bgColor[i * 3 + 1] = c[1]; bgColor[i * 3 + 2] = c[2];
+  }
+  const bgGeo = new T.BufferGeometry();
+  bgGeo.setAttribute('position', new T.BufferAttribute(bgPos, 3));
+  bgGeo.setAttribute('aSize', new T.BufferAttribute(bgSize, 1));
+  bgGeo.setAttribute('aPhase', new T.BufferAttribute(bgPhase, 1));
+  bgGeo.setAttribute('aColor', new T.BufferAttribute(bgColor, 3));
+  const bgMat = new T.ShaderMaterial({
+    uniforms:{uTime:{value:0}, uScale:{value:1}, uMin:{value:1.7}, uGain:{value:1.6}},
+    vertexShader:VERT, fragmentShader:FRAG,
+    transparent:true, depthTest:false, depthWrite:false, blending:T.AdditiveBlending,
+  });
+  const bgStars = new T.Points(bgGeo, bgMat);
+  bgStars.frustumCulled = false;
+  scene.add(bgStars);
+
+  // ---------- 银河盘面光晕（旋臂参数与星团位置一致） ----------
+  function diskTexture(){
+    const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+    const raw = document.createElement('canvas'); raw.width = raw.height = S;
+    const g = raw.getContext('2d');
+    g.globalCompositeOperation = 'lighter';
+    const cx = S / 2, cy = S / 2;
+    const rs = lcg(0x9e3779b9);
+    for (let k = 0; k < 4600; k++){
+      const arm = k % ARMS;
+      const t = Math.pow(rs(), 0.8);
+      const r = (R0 + t * (R1 - R0)) / DISK_HALF * (S / 2);
+      const a = arm * (Math.PI * 2 / ARMS) + t * WIND + (rs() - 0.5) * 0.42;
+      const x = cx + Math.cos(a) * r, y = cy - Math.sin(a) * r;
+      const rad = (6 + rs() * 17) * (1 - t * 0.3);
+      const hue = 208 + rs() * 62;
+      const alpha = 0.035 + rs() * 0.055;
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      grd.addColorStop(0, `hsla(${hue},85%,68%,${alpha})`);
+      grd.addColorStop(1, 'hsla(222,80%,60%,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
+    }
+    const bulge = g.createRadialGradient(cx, cy, 0, cx, cy, S * 0.17);
+    bulge.addColorStop(0, 'rgba(255,238,214,.62)');
+    bulge.addColorStop(0.35, 'rgba(190,205,255,.17)');
+    bulge.addColorStop(1, 'rgba(120,150,255,0)');
+    g.fillStyle = bulge; g.fillRect(0, 0, S, S);
+    // 整体做一次模糊，旋臂才连成光带而不是一堆小点（不支持 filter 的浏览器直接跳过）
+    const out = c.getContext('2d');
+    if ('filter' in out) out.filter = 'blur(5px)';
+    out.drawImage(raw, 0, 0);
+    out.filter = 'none';
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    return tex;
+  }
+  const disk = new T.Mesh(
+    new T.PlaneGeometry(DISK_HALF * 2, DISK_HALF * 2),
+    new T.MeshBasicMaterial({map:diskTexture(), transparent:true, opacity:.95,
+      blending:T.AdditiveBlending, depthWrite:false, depthTest:false, side:T.DoubleSide}));
+  disk.rotation.x = -Math.PI / 2;
+  galaxy.add(disk);
+
+  // ---------- 星云 ----------
+  function glowTexture(){
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grd.addColorStop(0, 'rgba(255,255,255,.9)');
+    grd.addColorStop(0.25, 'rgba(255,255,255,.34)');
+    grd.addColorStop(0.6, 'rgba(255,255,255,.08)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    return tex;
+  }
+  const glowTex = glowTexture();
+  const nebulaColors = [0x5a4cff, 0x2f8cff, 0x8a3cff, 0x22b8c8, 0x6c5cff, 0x3d6bff];
+  const nrnd = lcg(0x77aa11);
+  nebulaColors.forEach((col, i) => {
+    const sp = new T.Sprite(new T.SpriteMaterial({map:glowTex, color:col, transparent:true,
+      opacity:0.12 + nrnd() * 0.09, blending:T.AdditiveBlending, depthWrite:false, depthTest:false}));
+    const a = i * (Math.PI * 2 / nebulaColors.length) + nrnd();
+    const r = 10 + nrnd() * 22;
+    sp.position.set(Math.cos(a) * r, (nrnd() - 0.5) * 12, Math.sin(a) * r);
+    const sc = 32 + nrnd() * 28; sp.scale.set(sc, sc, 1);
+    galaxy.add(sp);
+  });
+
+  // ---------- 相机轨道 ----------
+  const DEFAULT_THETA = 0.55, DEFAULT_PHI = 0.98;
+  const cam = {target:new T.Vector3(), radius:64, theta:DEFAULT_THETA, phi:DEFAULT_PHI};
+  const goal = {radius:64, theta:DEFAULT_THETA, phi:DEFAULT_PHI};
+  let baseRadius = 64, savedRadius = 64, userZoomed = false;
+  let focused = -1, hovered = -1, drag = null, query = '', matches = [], matchIdx = -1;
+  let raf = 0, disposed = false, last = performance.now(), cardTimer = null;
+  const tmp = new T.Vector3(), tmp2 = new T.Vector3();
+  const anchor = new T.Vector3(), off = new T.Vector3();
+  const tooltip = $('#galaxy-hover'), overlay = $('#galaxy-detail-overlay');
+  const reticle = $('#galaxy-reticle'), label = $('#galaxy-label');
+  const nameLayer = $('#galaxy-labels');
+  const nameEls = items.map(it => {
+    const el = document.createElement('div');
+    el.className = 'galaxy-name'; el.textContent = it.name;
+    nameLayer.appendChild(el);
+    return el;
+  });
+  const nameW = new Float32Array(N);
+  const LABEL_MAX = 40;
+  let labelled = [];
+  function setLabelled(list){
+    labelled = list;
+    for (let i = 0; i < N; i++){
+      const on = list.includes(i);
+      nameEls[i].classList.toggle('show', on);
+      if (on && !nameW[i]) nameW[i] = nameEls[i].offsetWidth || items[i].name.length * 6;
+    }
+  }
+  // 命中星的名称逐帧跟随星的位置；放不下就换到星的上方/右侧/左侧，都放不下则隐藏
+  const LABEL_SLOTS = [[0, 12], [0, -25], [10, -6], [-10, -6]];
+  function placeLabels(rect){
+    if (!labelled.length) return;
+    const boxes = [];
+    if (focused >= 0 && label.classList.contains('show'))
+      boxes.push({x0:rect.width / 2 - 150, y0:rect.height / 2 + 60, w:300, h:42});
+    for (const i of labelled){
+      const el = nameEls[i];
+      let placed = false;
+      if (i !== focused){
+        const s = screenOf(i, rect);
+        if (!s.behind && s.x > -20 && s.x < rect.width + 20 && s.y > -20 && s.y < rect.height + 20){
+          const w = nameW[i], h = 13;
+          for (const [dx, dy] of LABEL_SLOTS){
+            const x0 = dx === 0 ? s.x - w / 2 : dx > 0 ? s.x + dx : s.x + dx - w;
+            const y0 = dy === 12 || dy === -25 ? s.y + dy : s.y + dy - h / 2;
+            if (boxes.some(b => !(x0 + w < b.x0 || b.x0 + b.w < x0 || y0 + h < b.y0 || b.y0 + b.h < y0))) continue;
+            boxes.push({x0, y0, w, h});
+            el.style.transform = `translate(${Math.round(x0)}px, ${Math.round(y0)}px)`;
+            placed = true;
+            break;
+          }
+        }
+      }
+      el.style.visibility = placed ? 'visible' : 'hidden';
+    }
+  }
+  const panel = $('#p-skills');
+  const pxPerUnit = () => canvas.height / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)));
 
   function fit(){
     if (disposed || !host.clientWidth || !host.clientHeight) return;
-    const w=host.clientWidth,h=host.clientHeight;
-    camera.aspect=w/h;
-    const fitW=shelfWidth/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect)*1.08;
-    const fitH=Math.min(fullHeight+.35,(visibleRows-1)*yStep+3.25)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)));
-    camera.position.set(0,.1,Math.max(7.5,fitW,fitH)); camera.lookAt(0,0,0); camera.updateProjectionMatrix();
-    renderer.setSize(w,h,false);
+    const w = host.clientWidth, h = host.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    bgMat.uniforms.uScale.value = pxPerUnit();
+    baseRadius = Math.max(64, 34 / (Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
+    if (focused < 0 && !userZoomed) goal.radius = baseRadius;
   }
-  const resizeObserver=new ResizeObserver(fit); resizeObserver.observe(host); fit();
+  const resizeObserver = new ResizeObserver(fit); resizeObserver.observe(host); fit();
+  cam.radius = goal.radius = baseRadius;
 
-  function hit(event){
-    const rect=renderer.domElement.getBoundingClientRect();
-    pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
-    raycaster.setFromCamera(pointer,camera);
-    const hits=raycaster.intersectObjects(clickTargets,false);
-    return hits.length ? hits[0].object.userData.book : null;
+  function screenOf(i, rect){
+    tmp.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    galaxy.localToWorld(tmp);
+    tmp2.copy(tmp).applyMatrix4(camera.matrixWorldInverse);
+    const dist = -tmp2.z;
+    tmp.project(camera);
+    return {x:(tmp.x * 0.5 + 0.5) * rect.width, y:(-tmp.y * 0.5 + 0.5) * rect.height,
+            px:Math.max(6, starScale[i] * (1 + aBoost[i]) * pxPerUnit() / Math.max(dist, .01)), behind:dist <= 0};
   }
-  function hideHover(){ tooltip.style.display='none'; }
-  function pointerDown(event){
-    if (event.button!==0) return;
-    down={x:event.clientX,y:event.clientY,rx:targetRotX,ry:targetRotY}; dragged=false;
-    hoveredBook=null;
-    host.classList.add('dragging'); renderer.domElement.setPointerCapture(event.pointerId); hideHover();
+  function pick(clientX, clientY){
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left, py = clientY - rect.top;
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < N; i++){
+      const s = screenOf(i, rect);
+      if (s.behind) continue;
+      const d = Math.hypot(s.x - px, s.y - py);
+      if (d < Math.max(10, s.px * 0.3) && d < bestD){ best = i; bestD = d; }
+    }
+    return best;
   }
-  function pointerMove(event){
-    if (down){
-      const dx=event.clientX-down.x,dy=event.clientY-down.y;
-      if (Math.abs(dx)+Math.abs(dy)>5) dragged=true;
-      if (dragged){
-        targetRotY=down.ry+dx*.0045;
-        targetRotX=T.MathUtils.clamp(down.rx+dy*.003,-.28,.22);
+  function hideHover(){ tooltip.style.display = 'none'; }
+
+  function renderCard(it){
+    const st = starStatusOf(it);
+    const status = st === 'err' ? 'err' : st === 'warn' ? 'warn' : '';
+    const text = !it.inC ? '中心库源目录已丢失'
+      : it.broken ? `${it.broken} 个挂载已失效`
+      : it.copy ? `${it.copy} 个实体副本待整理`
+      : it.ms.length ? '所有挂载均正常连接中心库' : '中心库已收录，尚未挂载';
+    overlay.innerHTML = `<div class="star-card" id="galaxy-card" style="--star:${starCss(it, 1)}">
+      <div class="sc-kicker"><i></i>SKILL STAR · 已聚焦</div>
+      <h3>${esc(it.name)}</h3>
+      <div class="sc-cat">${esc(it.category)}</div>
+      <div class="sc-desc">${esc(it.description || '这个 Skill 还没有填写说明。')}</div>
+      <div class="sc-stats">
+        <div class="sc-stat"><b>${it.ms.length}</b><span>挂载 Agent</span></div>
+        <div class="sc-stat"><b>${it.ms.filter(m => m.kind === 'link').length}</b><span>正常链接</span></div>
+        <div class="sc-stat"><b>${it.copy + it.broken}</b><span>待处理</span></div></div>
+      <div class="sc-agents">${it.ms.map(m => `<span class="sc-agent">${esc(m.agent)} · ${m.kind === 'link' ? '链接' : m.kind === 'copy' ? '副本' : '死链'}</span>`).join('') || '<span class="sc-agent">尚未挂载</span>'}</div>
+      <div class="sc-status ${status}">${text}</div>
+      <div class="sc-actions"><button class="sm ghost" onclick="galaxyUnfocus()">取消聚焦</button>
+        ${it.inC ? `<button class="sm ghost" style="color:#ff9aa1" onclick='askRemoveSkill(${JSON.stringify(it.name).replace(/'/g, "&#39;")})'>从中心库移除</button>` : ''}</div>
+    </div>`;
+  }
+  function showCard(){
+    if (focused < 0) return;
+    clearTimeout(cardTimer);
+    renderCard(items[focused]); overlay.classList.add('show');
+  }
+  function hideCard(){ clearTimeout(cardTimer); overlay.classList.remove('show'); }
+  function report(info){
+    const el = $('#skill-hint');
+    if (el) el.textContent = galaxyHint(items, info);
+    return info;
+  }
+  function anchorFor(i, out){
+    if (i >= 0){
+      out.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      galaxy.localToWorld(out);
+    } else out.set(Math.sin(goal.theta) * 4, 0, Math.cos(goal.theta) * 4);
+    return out;
+  }
+  // card：true 聚焦后打开详情卡；false / 省略 只把星移到屏幕中心，先看星本身
+  function focus(i, card){
+    if (i === focused) return;
+    const prev = focused; focused = i;
+    // 换锚点时保持相机注视点连续，偏移量随后衰减到 0 → 目标精确落到屏幕中心
+    anchorFor(i, anchor); off.copy(cam.target).sub(anchor);
+    clearTimeout(cardTimer);
+    if (i < 0){
+      goal.radius = userZoomed ? savedRadius : baseRadius;
+      overlay.classList.remove('show');
+      return;
+    }
+    if (prev < 0) savedRadius = goal.radius;
+    goal.radius = Math.min(goal.radius, 34);
+    label.innerHTML = `<b>${esc(items[i].name)}</b><span>${esc(items[i].category)} · ${items[i].ms.length} 个挂载</span>`;
+    hideHover(); hovered = -1;
+    if (card) cardTimer = setTimeout(() => { if (!disposed && focused === i) showCard(); }, 60);
+    else overlay.classList.remove('show');
+  }
+
+  // ---------- 搜索：命中项飞到屏幕中心（不自动弹详情） ----------
+  function scoreOf(it, q){
+    const n = it.name.toLowerCase();
+    if (n === q) return 100;
+    if (n.startsWith(q)) return 80;
+    if (n.includes(q)) return 60;
+    const toks = q.split(/\s+/).filter(Boolean);
+    if (toks.length > 1 && toks.every(t => n.includes(t))) return 40;
+    return 0;
+  }
+  function setQuery(q){
+    query = (q || '').trim().toLowerCase();
+    if (!query){
+      matches = []; matchIdx = -1; setLabelled([]);
+      for (let i = 0; i < N; i++) aDim[i] = 0;
+      if (focused >= 0) focus(-1);
+      return report({query:'', total:0, index:-1, name:''});
+    }
+    matches = items.map((it, i) => ({i, s:scoreOf(it, query)}))
+      .filter(x => x.s > 0)
+      .sort((a, b) => b.s - a.s || a.i - b.i)
+      .map(x => x.i);
+    matchIdx = matches.length ? 0 : -1;
+    setLabelled(matches.slice(0, LABEL_MAX));
+    if (matches.length){
+      for (let i = 0; i < N; i++) aDim[i] = matches.includes(i) ? 0 : 1;
+      focus(matches[0], false);
+    } else {
+      for (let i = 0; i < N; i++) aDim[i] = 0;
+      focus(-1);
+    }
+    return report({query, total:matches.length, index:matchIdx, name:matchIdx >= 0 ? items[matches[matchIdx]].name : ''});
+  }
+  function nextMatch(){
+    if (!matches.length) return;
+    matchIdx = (matchIdx + 1) % matches.length;
+    focus(matches[matchIdx], false);
+    report({query, total:matches.length, index:matchIdx, name:items[matches[matchIdx]].name});
+  }
+
+  // ---------- 指针交互 ----------
+  function onDown(e){
+    if (e.button !== 0) return;
+    drag = {x:e.clientX, y:e.clientY, th:goal.theta, ph:goal.phi, moved:false};
+    host.classList.add('dragging'); canvas.setPointerCapture(e.pointerId); hideHover();
+  }
+  function onMove(e){
+    if (drag){
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved){
+        goal.theta = drag.th - dx * 0.0052;
+        goal.phi = T.MathUtils.clamp(drag.ph - dy * 0.0045, 0.2, Math.PI - 0.2);
       }
       return;
     }
-    const book=hit(event);
-    hoveredBook=book;
-    renderer.domElement.style.cursor=book?'pointer':'grab';
-    if (book){
-      const rect=host.getBoundingClientRect();
-      tooltip.textContent=book.userData.data.name;
-      tooltip.style.left=`${Math.min(host.clientWidth-170,Math.max(8,event.clientX-rect.left+13))}px`;
-      tooltip.style.top=`${Math.max(8,event.clientY-rect.top-30)}px`; tooltip.style.display='block';
+    const i = pick(e.clientX, e.clientY);
+    hovered = i;
+    canvas.style.cursor = i >= 0 ? 'pointer' : 'grab';
+    if (i >= 0){
+      const rect = host.getBoundingClientRect();
+      const it = items[i];
+      tooltip.innerHTML = `<b>${esc(it.name)}</b><br>${esc(it.category)} · ${it.ms.length} 个挂载`;
+      tooltip.style.left = `${Math.min(host.clientWidth - 200, Math.max(8, e.clientX - rect.left + 14))}px`;
+      tooltip.style.top = `${Math.max(8, e.clientY - rect.top - 44)}px`;
+      tooltip.style.display = 'block';
     } else hideHover();
   }
-  function pointerUp(event){
-    if (down && !dragged){ const book=hit(event); if (book) selectBook(book); }
-    down=null; dragged=false; host.classList.remove('dragging');
-    try{ renderer.domElement.releasePointerCapture(event.pointerId); }catch(e){}
+  function onUp(e){
+    if (drag && !drag.moved){
+      const i = pick(e.clientX, e.clientY);
+      if (i >= 0){
+        // 第一次点：聚焦 + 显示名字；再点同一颗：开/关详情卡
+        if (i === focused){ if (overlay.classList.contains('show')) hideCard(); else showCard(); }
+        else focus(i, false);
+      } else if (focused >= 0) focus(-1);
+    }
+    drag = null; host.classList.remove('dragging');
+    try { canvas.releasePointerCapture(e.pointerId); } catch(_){ }
   }
-  function wheel(event){
-    if (event.target.closest('.library-detail-overlay,.library-selection')) return;
-    event.preventDefault();
-    if (selected) return;
-    scrollTarget=T.MathUtils.clamp(scrollTarget+event.deltaY*.0048,0,maxScroll);
+  function onLeave(){ if (!drag){ hideHover(); hovered = -1; } }
+  function onWheel(e){
+    if (e.target.closest && e.target.closest('.star-card')) return;
+    e.preventDefault();
+    userZoomed = true; savedRadius = goal.radius;
+    goal.radius = T.MathUtils.clamp(goal.radius * Math.exp(e.deltaY * 0.0011), 9, 120);
   }
-  renderer.domElement.addEventListener('pointerdown',pointerDown);
-  renderer.domElement.addEventListener('pointermove',pointerMove);
-  renderer.domElement.addEventListener('pointerup',pointerUp);
-  renderer.domElement.addEventListener('pointercancel',pointerUp);
-  renderer.domElement.addEventListener('pointerleave',()=>{if(!down)hideHover(); hoveredBook=null;});
-  host.addEventListener('wheel',wheel,{passive:false});
+  function onKey(e){
+    if (e.key === 'Escape'){ focus(-1); return; }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const pool = matches.length ? matches : items.map((_, i) => i);
+    if (!pool.length) return;
+    const at = pool.indexOf(focused);
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const next = at < 0 ? (step > 0 ? 0 : pool.length - 1) : (at + step + pool.length) % pool.length;
+    focus(pool[next], false);
+  }
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('keydown', onKey);
+  host.addEventListener('wheel', onWheel, {passive:false});
 
-  function renderDetail(book){
-    const status=!book.inC||book.broken?'err':book.copy?'warn':'';
-    const statusColor=status==='err'?'#ff8c94':status==='warn'?'#ffd074':'#72dcb2';
-    const text=!book.inC?'中心库源目录已丢失':book.broken?`${book.broken} 个挂载已失效`:book.copy?`${book.copy} 个实体副本待整理`:'所有挂载均正常连接中心库';
-    const n=book.name, ms=book.ms;
-    overlay.innerHTML=`<div class="open-book" id="library-detail" style="${bookTheme(n)};--status:${statusColor}">
-      <div class="detail-cover"><span class="eyebrow">SKILLS MANAGER · COLLECTION</span><h3>${esc(n)}</h3><span class="vol">SPATIAL LIBRARY EDITION</span></div>
-      <div class="detail-page"><div style="display:flex;align-items:center"><span class="label">Skill 藏书详情</span><span style="flex:1"></span>
-        <button class="sm ghost" onclick="closeLibraryBook()">合上书本 ×</button></div>
-        <div class="desc">${esc(book.description || '这本 Skill 还没有填写说明。')}</div>
-        <div class="detail-stats"><div class="detail-stat"><b>${ms.length}</b><span>挂载 Agent</span></div><div class="detail-stat"><b>${ms.filter(m=>m.kind==='link').length}</b><span>正常链接</span></div><div class="detail-stat"><b>${book.copy+book.broken}</b><span>待处理</span></div></div>
-        <div class="detail-agents">${ms.map(m=>`<span class="detail-agent">${esc(m.agent)} · ${m.kind==='link'?'链接':m.kind==='copy'?'副本':'死链'}</span>`).join('') || '<span class="detail-agent">尚未挂载</span>'}</div>
-        <div class="detail-status ${status}">${text}</div>
-        <div class="library-actions"><button class="sm ghost" onclick="closeLibraryBook()">放回书架</button>
-          ${book.inC?`<button class="sm ghost" style="color:#ff9aa1" onclick='askRemoveSkill(${JSON.stringify(n).replace(/'/g,"&#39;")})'>从中心库移除</button>`:''}</div>
-      </div></div>`;
-  }
-  function restoreBook(book){
-    book.userData.baseParent.add(book);
-    book.position.copy(book.userData.basePosition);
-    book.quaternion.copy(book.userData.baseQuaternion);
-    book.scale.copy(book.userData.baseScale);
-    book.userData.frontPivot.rotation.y=0;
-  }
-  function selectBook(book){
-    if (selected===book){ if(stage==='floating') openSelected(); return; }
-    clearTimeout(detailTimer);
-    if (selected) restoreBook(selected);
-    selected=book; stage='floating'; coverTarget=0;
-    scene.attach(book); overlay.classList.remove('show'); selectionCard.classList.add('show');
-    $('#selection-name').textContent=book.userData.data.name; hideHover(); hoveredBook=null;
-  }
-  function openSelected(){
-    if (!selected || stage==='returning') return;
-    stage='opening'; coverTarget=-2.75; selectionCard.classList.remove('show'); hideHover();
-    clearTimeout(detailTimer);
-    detailTimer=setTimeout(()=>{
-      if (!selected || disposed) return;
-      stage='open'; renderDetail(selected.userData.data); overlay.classList.add('show');
-    },460);
-  }
-  function closeSelected(immediate=false){
-    clearTimeout(detailTimer); overlay.classList.remove('show'); selectionCard.classList.remove('show'); coverTarget=0;
-    if (!selected){stage='';return;}
-    const book=selected;
-    if (immediate){restoreBook(book);selected=null;stage='';return;}
-    stage='returning'; book.userData.baseParent.attach(book);
-  }
   function reset(){
-    closeSelected(true); scrollTarget=0; shelf.position.y=0;
-    targetRotX=-.025; targetRotY=-.045;
+    userZoomed = false; savedRadius = baseRadius;
+    focus(-1);
+    goal.theta = DEFAULT_THETA; goal.phi = DEFAULT_PHI; goal.radius = baseRadius;
   }
 
   function animate(){
     if (disposed) return;
-    raf=requestAnimationFrame(animate);
-    const time=performance.now()*.001;
-    world.rotation.x+=(targetRotX-world.rotation.x)*.075;
-    world.rotation.y+=(targetRotY-world.rotation.y)*.075;
-    shelf.position.y+=(scrollTarget-shelf.position.y)*.085;
-    stars.rotation.y=time*.004;
-    // 悬停只让当前书沿书脊方向向前弹出，始终保持直立，不再倾斜或漂动。
-    for (const g of bookGroups){
-      if (g===selected) continue;
-      const ud=g.userData;
-      const isHover=g===hoveredBook && !selected;
-      const pull=isHover?.36:0;
-      g.position.z+=(ud.basePosition.z+pull-g.position.z)*.2;
-      g.position.y+=(ud.basePosition.y-g.position.y)*.18;
-      g.rotation.z+=(ud.baseRotZ-g.rotation.z)*.18;
-      g.rotation.y+=(ud.baseRotY-g.rotation.y)*.18;
-      const glow=isHover?.34:0;
-      ud.spineMat.emissiveIntensity+=(glow-ud.spineMat.emissiveIntensity)*.16;
-    }
-    if (selected){
-      const book=selected;
-      if (stage==='floating'||stage==='opening'||stage==='open'){
-        const open=stage==='opening'||stage==='open';
-        targetPosition.set(open?-1.9:0,open?.05:Math.sin(time*1.6)*.06,camera.position.z*.46);
-        targetQuaternion.setFromEuler(new T.Euler(-.04,open?-Math.PI/2-.08:-Math.PI/2+.14,0));
-        const scale=open?1.65:1.35; targetScale.setScalar(scale);
-        book.position.lerp(targetPosition,.075); book.quaternion.slerp(targetQuaternion,.08); book.scale.lerp(targetScale,.08);
-        book.userData.frontPivot.rotation.y+=(coverTarget-book.userData.frontPivot.rotation.y)*.105;
-      } else if (stage==='returning'){
-        book.position.lerp(book.userData.basePosition,.1);
-        book.quaternion.slerp(book.userData.baseQuaternion,.1);
-        book.scale.lerp(book.userData.baseScale,.1);
-        book.userData.frontPivot.rotation.y*=.78;
-        if (book.position.distanceTo(book.userData.basePosition)<.012 && Math.abs(book.userData.frontPivot.rotation.y)<.015){
-          restoreBook(book); selected=null; stage='';
-        }
+    raf = requestAnimationFrame(animate);
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const time = now * 0.001;
+    if (!host.clientWidth || !host.clientHeight) return;
+    if (panel && !panel.classList.contains('on')) return;   // 面板不在前台时不渲染
+
+    for (let i = 0; i < N; i++){
+      const p = aPhase[i], k = i * 3;
+      if (calm){
+        pos[k] = base[k]; pos[k + 1] = base[k + 1]; pos[k + 2] = base[k + 2];
+      } else {
+        pos[k] = base[k] + Math.sin(time * (0.25 + p * 0.35) + p * 20) * 0.34;
+        pos[k + 1] = base[k + 1] + Math.sin(time * (0.31 + p * 0.27) + p * 31) * 0.42;
+        pos[k + 2] = base[k + 2] + Math.cos(time * (0.22 + p * 0.3) + p * 47) * 0.34;
       }
+      const target = i === focused ? 1 : (i === hovered ? 0.6 : 0);
+      aBoost[i] += (target - aBoost[i]) * (1 - Math.exp(-dt * 7));
+      const sp = stars[i], mat = sp.material;
+      sp.position.set(pos[k], pos[k + 1], pos[k + 2]);
+      sp.scale.setScalar(starScale[i] * (1 + aBoost[i]));
+      const tw = calm ? 1 : 0.84 + 0.16 * Math.sin(time * (0.9 + p * 1.6) + p * 43);
+      mat.opacity = tw * (aDim[i] ? 0.12 : (focused >= 0 && i !== focused ? (query ? 0.8 : 0.36) : 1));
+      if (!calm) mat.rotation = baseRot[i] + time * spin[i];
     }
-    const ratio=maxScroll?scrollTarget/maxScroll:0;
-    const visible=Math.min(1,visibleRows/Math.max(1,rows));
-    progress.style.display=maxScroll?'':'none'; indexLabel.style.display=maxScroll?'':'none';
-    progressFill.style.height=`${Math.max(12,visible*100)}%`;
-    progressFill.style.top=`${ratio*(100-Math.max(12,visible*100))}%`;
-    indexLabel.textContent=`${String(Math.min(rows,Math.floor(scrollTarget/yStep)+1)).padStart(2,'0')} / ${String(rows).padStart(2,'0')}`;
-    renderer.render(scene,camera);
+    if (!calm) galaxy.rotation.y += dt * 0.035;
+    galaxy.updateMatrixWorld();
+
+    // 未聚焦时锚点在盘心略偏近侧（透视下盘面才居中）；聚焦时锚点就是那颗星
+    anchorFor(focused, anchor);
+    off.multiplyScalar(Math.exp(-dt * (focused >= 0 ? 5.5 : 3.2)));
+    cam.target.copy(anchor).add(off);
+    cam.radius += (goal.radius - cam.radius) * (1 - Math.exp(-dt * 4.5));
+    const kr = 1 - Math.exp(-dt * 12);
+    cam.theta += (goal.theta - cam.theta) * kr;
+    cam.phi += (goal.phi - cam.phi) * kr;
+    const sph = Math.sin(cam.phi);
+    camera.position.set(
+      cam.target.x + cam.radius * sph * Math.sin(cam.theta),
+      cam.target.y + cam.radius * Math.cos(cam.phi),
+      cam.target.z + cam.radius * sph * Math.cos(cam.theta));
+    camera.lookAt(cam.target);
+    camera.updateMatrixWorld();
+
+    bgMat.uniforms.uTime.value = calm ? 0 : time;
+    bgStars.rotation.y = time * 0.0025;
+
+    if (focused >= 0){
+      const rect = canvas.getBoundingClientRect();
+      const s = screenOf(focused, rect);
+      const near = !s.behind && Math.hypot(s.x - rect.width / 2, s.y - rect.height / 2) < 9;
+      reticle.classList.toggle('show', near); label.classList.toggle('show', near);
+    } else { reticle.classList.remove('show'); label.classList.remove('show'); }
+    placeLabels(canvas.getBoundingClientRect());
+
+    renderer.render(scene, camera);
   }
 
-  libraryRuntime={
-    dispose(){
-      disposed=true; cancelAnimationFrame(raf); clearTimeout(detailTimer); resizeObserver.disconnect();
-      const geometries=new Set(),materials=new Set(),textures=new Set();
-      scene.traverse(obj=>{
-        if(obj.geometry)geometries.add(obj.geometry);
-        if(obj.material)(Array.isArray(obj.material)?obj.material:[obj.material]).forEach(mat=>{
-          materials.add(mat); if(mat.map)textures.add(mat.map);
-        });
-      });
-      textures.forEach(t=>t.dispose()); materials.forEach(m=>m.dispose()); geometries.forEach(g=>g.dispose());
-      renderer.dispose();
-    },
+  galaxyRuntime = {
+    signature,
+    setQuery,
+    nextMatch,
+    focus,
     reset,
-    close:closeSelected,
-    open:openSelected,
-    select(name){const book=bookGroups.find(g=>g.userData.data.name===name);if(book)selectBook(book);}
+    groups: K,
+    spacing,
+    dispose(){
+      disposed = true; cancelAnimationFrame(raf); clearTimeout(cardTimer); resizeObserver.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('keydown', onKey);
+      host.removeEventListener('wheel', onWheel);
+      scene.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        const m = o.material;
+        if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); });
+      });
+      renderer.dispose();
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    },
   };
   animate();
+  setQuery($('#q-skill').value || '');   // 场景建好后再应用当前搜索词
 }
 
 function renderSkills(){
-  if (skillView === 'agent'){ destroyLibrary(); return renderByAgent(); }
+  if (skillView === 'agent'){ destroyGalaxy(); return renderByAgent(); }
   const q = ($('#q-skill').value || '').trim().toLowerCase();
   const DESC = {};
   (S.central.skills || []).forEach(c => { DESC[c.name] = c.description || ''; });
@@ -2298,10 +2491,23 @@ function renderSkills(){
       if (c.key === 'fav')  return !has && onlyCopy;
       return !has && allBroken;
     }).sort();
-    if (q) c.names = c.names.filter(n => n.toLowerCase().includes(q));
   });
-  if (skillDisplay === 'library') return renderLibrary(classes, byName, DESC, cen);
-  destroyLibrary();
+  if (skillDisplay === 'galaxy'){
+    // 星图里所有技能都是星星，搜索由星图自己处理（命中项飞到屏幕中心），不在这里过滤
+    const catOf = {};
+    classes.forEach(c => c.names.forEach(n => { catOf[n] = c.title; }));
+    const names = [...new Set([...cen, ...Object.keys(byName)])].sort();
+    const items = names.map(name => {
+      const ms = byName[name] || [];
+      return {name, ms, inC:cen.includes(name),
+        broken:ms.filter(m => m.kind === 'broken').length,
+        copy:ms.filter(m => m.kind === 'copy').length,
+        category:catOf[name] || '中心库已收录', description:DESC[name] || ''};
+    });
+    return renderGalaxy(items);
+  }
+  if (q) classes.forEach(c => { c.names = c.names.filter(n => n.toLowerCase().includes(q)); });
+  destroyGalaxy();
 
   let out = '';
   classes.forEach(c => {
@@ -2892,14 +3098,14 @@ function openMcpDup(server){
     <div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-bottom:14px">
       <code style="color:var(--ink)">${esc(server)}</code> 部署在 <b>${ids.length}</b> 个 agent 上。
       ${consistent
-        ? `<span style="color:var(--ok)">${gkeys.length === 1 ? '内容完全一致' : ''}</span>`
-        : `<span style="color:var(--err)">分成了 ${gkeys.length} 种不同写法</span>`}
+        ? `<span style="color:var(--ok)">启动配置一致</span>`
+        : `<span style="color:var(--err)">启动配置分成 ${gkeys.length} 种（已忽略 env / type / 可执行文件名差异）</span>`}
     </div>
 
     ${gkeys.map((fp, i) => `
       <div style="margin-bottom:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:11px 13px">
         <div style="font-size:10.5px;color:var(--ink3);margin-bottom:6px">
-          ${gkeys.length > 1 ? `写法 ${i + 1} · ${groups[fp].length} 个 agent` : `${groups[fp].length} 个 agent`}
+          ${gkeys.length > 1 ? `配置 ${i + 1} · ${groups[fp].length} 个 agent` : `${groups[fp].length} 个 agent`}
         </div>
         <div class="names">
           ${groups[fp].map(id => `<span class="chip ${enabled[id] ? 'ok' : ''}"
@@ -2918,8 +3124,8 @@ function openMcpDup(server){
         它们不会运行，这部分配置是真冗余，可以清掉。` : ''}
       </div>` : `
       <div class="warnbox" style="margin-top:12px">
-        有 ${gkeys.length} 种不同写法，实际跑起来行为会不一致，属于最难排查的问题。
-        建议统一成多数派配置。
+        有 ${gkeys.length} 种不同的启动配置（已忽略 env / type / 可执行文件名等环境差异，
+        但启动的命令或脚本路径不同），实际跑的可能是不同实现。建议统一成多数派配置。
       </div>`}
   `;
 
@@ -3123,7 +3329,7 @@ function openSetupGuide(){
   const server = hubInfo.server || String(S.central.dir || '').replace(/[\\/]skills$/, '') + '\\mcp_server.py';
   const docPath = String(hubInfo.dir || '').replace(/[\\/]/g, '\\') + '\\docs\\MCP-SETUP.md';
 
-  const cmd = `请给当前 agent 添加一个 MCP server，名为 skill-manager：
+  const cmd = `请给当前 agent 添加一个 MCP server，名为 skills-manager：
 
 - command: ${py}
 - args:    ["${server}"]
@@ -3404,6 +3610,11 @@ function gitEditRemote(){
 }
 
 async function gitAction(action, payload, label){
+  payload = payload || {};
+  if (action === 'git_push'){
+    if (!confirm('确认把中心库推送到远程仓库？')) return;
+    payload = Object.assign({}, payload, {confirm: true});
+  }
   toast('ok', label + '中…');
   try{
     const r = await fetch('/api/action', {
@@ -3799,6 +4010,7 @@ function renderLogic(){
       <div class="sect-h"><h2>元数据覆盖度</h2>
         <span class="hint">查不到的一律保持未知，不编造</span>
         <span class="sp"></span>
+        <button class="ghost sm" onclick="logicCheckUpdates()">检查本地漂移</button>
         <button class="ghost sm" onclick="logicBackfill()">补全可验证字段</button>
       </div>
       <div class="lcovs">${covRow}</div>
@@ -3815,7 +4027,7 @@ function renderLogic(){
 
     <div class="sect">
       <div class="sect-h"><h2>项目技能配置</h2>
-        <span class="hint">按名字引用中心库，不复制文件</span>
+        <span class="hint">开放式推荐资源集合，不是能力白名单；按名字引用，不复制文件</span>
         <span class="sp"></span>
         <button class="ghost sm" onclick="openProjectForm()">新建</button>
       </div>
@@ -3824,7 +4036,7 @@ function renderLogic(){
 
     <div class="sect">
       <div class="sect-h"><h2>冲突检测</h2>
-        <span class="hint">只报有明确依据的冲突，不做语义推断</span>
+        <span class="hint">只报有明确依据的冲突，不做语义推断；整目录链接可见全部技能不算冲突</span>
       </div>
       ${confItems.length ? confItems.join('') : '<div class="chip ok">没有发现冲突</div>'}
     </div>
@@ -3923,6 +4135,23 @@ function openSkillMetaForm(name){
      {label:'取消', cls:'ghost', fn:closeModal}]);
 }
 
+async function logicCheckUpdates(){
+  const r = await catGet('updates');
+  if (!r.ok){ toast('bad', r.error || '检查失败'); return; }
+  const s = r.summary || {};
+  const m = r.modified || [];
+  openModal('本地更新/漂移检查', `
+    <div style="font-size:12.5px;line-height:1.9">
+      共检查 <b>${r.checked}</b> 个技能：一致 <b>${s.unchanged || 0}</b>，
+      登记后被本地改动 <b>${s.modified || 0}</b>，无记录 <b>${s.unknown || 0}</b>。
+      <div style="margin-top:8px;max-height:280px;overflow:auto;font-size:11.5px;color:var(--ink3)">
+        ${m.length ? m.map(x => `<div>${esc(x.name)} · 记录 ${esc(x.recorded_hash || '')} → 现在 ${esc(x.current_hash || '')}</div>`).join('')
+                   : '<div>没有发现本地漂移</div>'}
+      </div>
+      <div style="margin-top:10px;color:var(--ink3);font-size:11.5px">${esc(r.note || '')}</div>
+    </div>`, [{label:'关闭', cls:'primary', fn:closeModal}]);
+}
+
 const splitList = v => v.split(/[,，]/).map(x => x.trim()).filter(Boolean);
 
 async function saveSkillMeta(name){
@@ -3953,11 +4182,11 @@ async function openProject(id){
       <div class="kvline"><span>缺失</span><b>${(p.missing || []).map(esc).join('、') || '无'}</b></div>
       <div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line2);border-radius:8px;
                   background:var(--bg2);color:var(--ink3);font-size:11.5px;line-height:1.7">
-        这是<strong>逻辑集合</strong>，不改动任何 agent 的 skills 目录。
-        它决定协调者写简报时该要求加载哪些技能，不是 agent 实际能看到的范围。
+        这是<strong>按需发现与推荐技能的资源集合</strong>，不是能力白名单：不限制 Agent 可访问的技能范围，
+        也不改动任何 agent 的 skills 目录。
       </div>
     </div>`,
-    [{label:'检查是否生效', cls:'primary', fn:() => openProjectEffect(id)},
+    [{label:'查看可见范围', cls:'primary', fn:() => openProjectEffect(id)},
      {label:'编辑', cls:'', fn:() => openProjectForm(id)},
      {label:'关闭', cls:'ghost', fn:closeModal}]);
 }
@@ -3968,15 +4197,15 @@ async function openProjectEffect(id){
   const rows = (r.agents || []).slice(0, 12).map(a => `
     <div class="kvline"><span>${esc(a.agent)}${a.whole_dir_linked ? '（整目录）' : ''}</span>
       <b>可见 ${a.visible_count} · profile ${a.profile_enabled} · 超出 ${a.outside_profile}</b></div>`).join('');
-  openModal('生效检查 · ' + id, `
+  openModal('可见范围与 Profile 对比 · ' + id, `
     <div style="font-size:12.5px;line-height:1.9">
       <div style="padding:10px 12px;border:1px solid var(--line2);border-radius:8px;
                   background:var(--bg2);margin-bottom:10px">
         机制：<b>${esc(r.mechanism)}</b><br>
         <span style="color:var(--ink3);font-size:11.5px">${esc(r.explanation)}</span>
       </div>
-      <div class="kvline"><span>已生效</span><b>${esc(r.enforced_on.join('、') || '无')}</b></div>
-      <div class="kvline"><span>未生效</span><b>${r.not_enforced_on.length} 个 agent</b></div>
+      <div class="kvline"><span>可见范围与 Profile 完全一致</span><b>${esc(r.enforced_on.join('、') || '无')}</b></div>
+      <div class="kvline"><span>可见范围超出 Profile（仅统计）</span><b>${r.not_enforced_on.length} 个 agent</b></div>
       <div style="margin-top:8px">${rows}</div>
       <div style="margin-top:10px;color:var(--ink3);font-size:11.5px">${esc(r.how_to_enforce)}</div>
     </div>`,
@@ -3996,7 +4225,7 @@ function openProjectForm(id){
       <div class="frow"><label>技能（逗号分隔，引用中心库）</label>
         <input id="pf-skills" class="inp" value="${esc(p ? (p.skills || []).join(',') : '')}"></div>
       <div style="color:var(--ink3);font-size:11.5px;margin-top:8px">
-        只登记技能名，不复制文件。保存后可用「检查是否生效」确认它对 agent 的实际影响。
+        只登记技能名，不复制文件。保存后可用「查看可见范围」对比它与各 agent 实际可见技能的差异。
       </div>
     </div>`,
     [{label:'保存', cls:'primary', fn:() => saveProject(p ? p.id : null)},
