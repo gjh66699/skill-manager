@@ -4,6 +4,7 @@
 跑法：python -m unittest discover -s tests -v
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -152,28 +153,39 @@ class TestConcurrentWrites(unittest.TestCase):
 
     def test_no_lost_update(self):
         tmp = Path(tempfile.mkdtemp(prefix="sm-conc-"))
-        code = (
-            "import sys; sys.path.insert(0, r'D:/devtool-hub');"
-            "import catalog; from pathlib import Path;"
-            f"catalog.CATALOG_FILE = Path(r'{tmp}') / 'catalog.json';"
-            f"catalog.CATALOG_BACKUP_DIR = Path(r'{tmp}') / 'backup';"
-            f"catalog.CATALOG_HISTORY_FILE = catalog.CATALOG_BACKUP_DIR / 'history.json';"
-            "import sys as s; key = s.argv[1];"
-            "r = catalog.set_skill_meta(key, tags=['t-'+key]);"
-            "print(r.get('ok'))"
-        )
-        # 用真实技能名避免 skill_dir 校验失败：选两个真实技能
-        names = ["orca-team-local", "agent-context-protocol"]
-        procs = [subprocess.Popen([sys.executable, "-c", code, n],
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-                 for n in names]
-        outs = [p.communicate(timeout=60) for p in procs]
-        ok_count = sum(1 for o, _ in outs if "True" in o)
-        self.assertGreaterEqual(ok_count, 1, f"至少有一个进程应成功: {outs}")
-        saved = json.loads((tmp / "catalog.json").read_text(encoding="utf-8"))
-        self.assertTrue(any(v.get("tags") for v in saved.get("skills", {}).values()),
-                        "并发写入结果丢失")
-        shutil.rmtree(tmp, ignore_errors=True)
+        try:
+            # 临时中心库放两个假技能，不依赖本机真实技能名（CI 干净环境也能跑）
+            central = tmp / "skills"
+            for nm in ("skill-a", "skill-b"):
+                d = central / nm
+                d.mkdir(parents=True)
+                (d / "SKILL.md").write_text(
+                    f"---\nname: {nm}\ndescription: concurrency test skill\n---\nbody\n",
+                    encoding="utf-8")
+            repo = str(Path(__file__).resolve().parent.parent)
+            code = (
+                f"import sys; sys.path.insert(0, {repo!r});"
+                "import catalog; from pathlib import Path;"
+                f"catalog.CATALOG_FILE = Path({str(tmp)!r}) / 'catalog.json';"
+                f"catalog.CATALOG_BACKUP_DIR = Path({str(tmp)!r}) / 'backup';"
+                "catalog.CATALOG_HISTORY_FILE = catalog.CATALOG_BACKUP_DIR / 'history.json';"
+                "import sys as s; key = s.argv[1];"
+                "r = catalog.set_skill_meta(key, tags=['t-'+key]);"
+                "print(r.get('ok'))"
+            )
+            names = ["skill-a", "skill-b"]
+            env = dict(os.environ, SKILL_MANAGER_CENTRAL=str(central))
+            procs = [subprocess.Popen([sys.executable, "-c", code, n], env=env,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                     for n in names]
+            outs = [p.communicate(timeout=60) for p in procs]
+            ok_count = sum(1 for o, _ in outs if "True" in o)
+            self.assertGreaterEqual(ok_count, 1, f"至少有一个进程应成功: {outs}")
+            saved = json.loads((tmp / "catalog.json").read_text(encoding="utf-8"))
+            self.assertTrue(any(v.get("tags") for v in saved.get("skills", {}).values()),
+                            "并发写入结果丢失")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class TestLockSharing(unittest.TestCase):

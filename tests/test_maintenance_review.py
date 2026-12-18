@@ -22,11 +22,21 @@ import hub  # noqa: E402
 import mcp_server  # noqa: E402
 
 
+def _has_skill(*names):
+    """本机中心库里是否有这些技能；CI 干净环境没有就跳过依赖真实内容的用例。"""
+    try:
+        return all(catalog.skill_dir(n) is not None for n in names)
+    except Exception:
+        return False
+
+
 class TestSearchQuality(unittest.TestCase):
+    @unittest.skipUnless(_has_skill("threejs-materials"), "本机中心库无 threejs-materials")
     def test_threejs_material_query(self):
         r = catalog.search_skills("three.js 材质", limit=3)
         self.assertEqual(r["skills"][0]["name"], "threejs-materials")
 
+    @unittest.skipUnless(_has_skill("threejs-shaders"), "本机中心库无 threejs-shaders")
     def test_threejs_shader_query(self):
         r = catalog.search_skills("three.js 着色器", limit=3)
         self.assertEqual(r["skills"][0]["name"], "threejs-shaders")
@@ -44,17 +54,23 @@ class TestSearchQuality(unittest.TestCase):
 
 
 class TestRelatedRelations(unittest.TestCase):
+    @unittest.skipUnless(_has_skill("experimental-design", "statistical-power", "statistical-analysis"),
+                         "本机中心库无科研统计技能")
     def test_related_from_heading(self):
         r = catalog.check_dependencies("experimental-design")
         self.assertEqual(r["declared"], [])
         self.assertIn("statistical-power", r["related"])
         self.assertIn("statistical-analysis", r["related"])
 
+    @unittest.skipUnless(_has_skill("gsap-core", "gsap-timeline", "gsap-scrolltrigger"),
+                         "本机中心库无 gsap 技能")
     def test_inline_related(self):
         r = catalog.check_dependencies("gsap-core")
         self.assertIn("gsap-timeline", r["related"])
         self.assertIn("gsap-scrolltrigger", r["related"])
 
+    @unittest.skipUnless(_has_skill("experimental-design", "statistical-power", "statistical-analysis"),
+                         "本机中心库无科研统计技能")
     def test_related_is_not_hard_dependency(self):
         r = catalog.check_dependencies("experimental-design")
         self.assertEqual(r["implied"], [])
@@ -76,6 +92,8 @@ class TestConflictScope(unittest.TestCase):
 
 
 class TestRecommendProfile(unittest.TestCase):
+    @unittest.skipUnless(_has_skill("saot-research-preflight", "threejs-web"),
+                         "本机中心库无 saot profile 技能")
     def test_profile_path_matches_even_if_dir_missing(self):
         r = catalog.recommend_for_path("E:/AgentWorkspace/SAOT", limit=40)
         self.assertTrue(r["ok"])

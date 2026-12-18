@@ -2475,6 +2475,9 @@ chord-flower-setup/assets/
 
 def git_run(args, cwd=None, timeout=180):
     cwd = str(cwd or central_skills_dir())
+    if not Path(cwd).is_dir():
+        # 中心库目录不存在（干净环境 / 新机器）时不该抛 NotADirectoryError
+        return 128, "", f"目录不存在: {cwd}"
     try:
         r = subprocess.run(["git"] + list(args), cwd=cwd, capture_output=True,
                            timeout=timeout, creationflags=_NO_WINDOW)

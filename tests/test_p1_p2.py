@@ -23,6 +23,24 @@ SKILL = "agent-context-protocol"
 RESOURCE = "references/task-brief.md"
 
 
+def _local_skill_ready():
+    """本机中心库是否有完整的 agent-context-protocol；CI 干净环境没有就跳过。"""
+    try:
+        d = catalog.skill_dir(SKILL)
+    except Exception:
+        return False
+    if d is None:
+        return False
+    return ((d / "SKILL.md").is_file()
+            and (d / "references" / "task-brief.md").is_file()
+            and (d / "scripts" / "check_brief.py").is_file())
+
+
+HAS_LOCAL_SKILL = _local_skill_ready()
+SKIP_LOCAL = f"本机中心库没有 {SKILL}（CI 干净环境跳过）"
+
+
+@unittest.skipUnless(HAS_LOCAL_SKILL, SKIP_LOCAL)
 class TestMeasurementUnits(unittest.TestCase):
     """三种口径必须分开，不能只报一个数"""
 
@@ -75,6 +93,7 @@ class TestMeasurementUnits(unittest.TestCase):
         self.assertIn("不要", self.r["do_not_claim"])
 
 
+@unittest.skipUnless(HAS_LOCAL_SKILL, SKIP_LOCAL)
 class TestFullFlowReproducible(unittest.TestCase):
     """完整流程：发现 → 加载 → 截断续读 → 读参考资源"""
 
@@ -170,6 +189,7 @@ class TestFullFlowReproducible(unittest.TestCase):
         self.assertIn("# Agent context protocol", l2["instructions"])
 
 
+@unittest.skipUnless(HAS_LOCAL_SKILL, SKIP_LOCAL)
 class TestProtocolFieldsPresent(unittest.TestCase):
     """协议技能必须包含任务 11 要求保留的四类信息"""
 
