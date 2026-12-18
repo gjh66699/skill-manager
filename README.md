@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
 [![Zero deps](https://img.shields.io/badge/dependencies-zero-success.svg)]()
-[![MCP](https://img.shields.io/badge/MCP-32_tools-8b5cf6.svg)]()
+[![MCP](https://img.shields.io/badge/MCP-59_tools-8b5cf6.svg)]()
 [![test](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml/badge.svg)](https://github.com/gjh66699/skills-manager/actions/workflows/test.yml)
 [![Stars](https://img.shields.io/github/stars/gjh66699/skills-manager?style=social)](https://github.com/gjh66699/skills-manager/stargazers)
 
@@ -60,8 +60,9 @@ Install once. Every agent sees it instantly.
 **Web dashboard** — single-file frontend, no build step
 
 - **Star map** — the hub radiating to every agent; node color = health; hover for details, click to drill down
+- **3D skill galaxy** — every skill is a star in a three-arm galaxy; names sharing a prefix cluster together, search flies the match to screen centre, click a star to focus it
 - **Per-agent view** — toggle switch per agent, expand to pick exactly which skills to mount, select all / none
-- **Per-skill view** — dense list, 17 rows per screen, actions on hover
+- **Per-skill view** — 3D star map (default) or dense list; actions on hover
 - **Scan any directory or zip** — finds skills that never made it to the library
 - **MCP matrix** — rows = servers, columns = agents; config drift visible at a glance
 - **Diagnostics** — dead links, physical copies, un-adopted skills, config drift — each with a one-click fix
@@ -117,7 +118,7 @@ python hub.py --port 8899 --central "D:\my-skills"
 
 Every tool declares MCP `annotations` (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`),
 so an agent can tell a query from an irreversible write before calling it:
-**23 read-only · 14 destructive · 4 networked · 9 additive**.
+**30 read-only · 15 destructive · 4 networked · 10 additive**.
 
 ```bash
 python -m unittest discover -s tests -v    # self-check the tool schema
@@ -131,12 +132,24 @@ python -m unittest discover -s tests -v    # self-check the tool schema
 | Skills (single) | `mount_skill` `unlink_skill` `link_skill` `adopt_skill` `remove_skill` |
 | MCP | `mcp_sync` `mcp_remove` |
 | Agents | `set_agents` `agent_add` `agent_remove` `agents_reset` `agent_cleanup` |
-| Git | `git_init` `git_set_remote` `git_commit` `git_push` `git_pull` `git_backup` `git_ignore_broken` |
+| Git | `git_init` `git_set_remote` `git_pull` `git_ignore_broken` `git_backup` |
 | Progressive loading | `search_skills` `get_skill_metadata` `get_skill_instructions` `list_skill_resources` `read_skill_resource` `list_categories` |
-| Governance | `validate_skill` `detect_duplicates` `check_dependencies` `check_compatibility` `set_skill_metadata` |
+| Governance | `validate_skill` `detect_duplicates` `check_dependencies` `check_compatibility` `set_skill_metadata` `detect_conflicts` `backfill_metadata` `metadata_coverage` `verify_project_effect` `check_updates` `check_upstream_updates` |
 | Project profiles | `list_projects` `get_project_profile` `set_project_profile` `remove_project_profile` `export_project_profile` `import_project_profile` `recommend_skills_for_project` |
+| Catalog backups | `list_catalog_backups` `verify_catalog_backup` `rollback_catalog` |
 
 Destructive tools say so in their description. Deleting a skill **moves it to a trash folder** — never `rm`.
+
+### Run in Docker
+
+```bash
+docker build -t skills-manager .
+docker run --rm -i skills-manager          # stdio MCP server on stdin/stdout
+```
+
+The image ships `mcp_server.py` (plus `hub.py`, `catalog.py`, `catalog.json`) on `python:3.12-slim`
+with a one-skill demo library at `/data/skills`. Mount your own library at `/data/skills` to use real data;
+the web dashboard (`hub.py`) is not part of the image.
 
 ## Progressive skill loading
 
@@ -153,7 +166,7 @@ levels, each a separate call:
 Search understands Chinese queries against English descriptions, and indexes the
 first part of each body, so a skill whose frontmatter is English and whose body
 is Chinese is still findable. A full discover → load → read cycle costs about
-7 KB; the library's SKILL.md files total roughly 934 KB.
+13 KB; the library's SKILL.md files total roughly 1.3 MB.
 
 Logical metadata — categories, tags, dependencies, upstream, versions — lives in
 `catalog.json` next to `hub.py`. It never moves or copies a skill directory.
@@ -203,7 +216,7 @@ wherever it lives; skills are found by locating `skills/` directories.
 Your agent missing from the list below? **Add Agent** takes any path — it probes the
 directory, reports what it found, and starts managing it. No allowlist, no code change.
 
-26 agents were auto-detected on the machine this was built on:
+27 agents were auto-detected on the machine this was built on:
 
 `WorkBuddy` `WorkBuddy AI` `CodeBuddy` `Cursor` `Claude Code` `Codex` `Qoder` `Qoder CN`
 `Qoder Work` `Trae` `Trae CN` `Copilot` `Gemini CLI` `Qwen Code` `OpenCode` `Factory Droid`
@@ -279,8 +292,9 @@ file can be rolled back. See [docs/MCP-SETUP.md](docs/MCP-SETUP.md) for copy-pas
 **Web 面板**（单文件前端，零构建）
 
 - **星图总览** — 中心库向各 agent 辐射，节点颜色即健康状态，悬停看详情，点击下钻
+- **3D 技能星图** — 每个 skill 一颗星，按三旋臂银河排布，名字首词相同的聚成一团
 - **按 Agent 看** — 每个 agent 有独立开关，可展开逐个勾选挂载哪些 skill，全选/全不选
-- **按 Skill 看** — 紧凑列表，一屏 17 行，悬停出操作按钮
+- **按 Skill 看** — 默认 3D 技能星图：每个 skill 一颗星，名字相近的聚成一团，搜索直接飞到屏幕中心，点击聚焦看名字，再点看详情；可切换紧凑列表
 - **扫描任意目录或 zip** — 找出没进中心库的 skill，一键导入
 - **MCP 矩阵** — 行是 server、列是 agent，配置漂移一眼可见
 - **体检诊断** — 死链、实体副本、漏收编、配置漂移，每条都能一键修复
@@ -359,6 +373,16 @@ python hub.py --port 8899 --central "D:\my-skills"
 4 个联网、10 个只增不改。每个工具都带 MCP `annotations`，调用方能在调用前
 分清查询和不可逆写入。
 
+**Docker 运行**：
+
+```bash
+docker build -t skills-manager .
+docker run --rm -i skills-manager          # stdio MCP server，直接收发 JSON-RPC
+```
+
+镜像基于 `python:3.12-slim`，只带 MCP 服务端（`mcp_server.py`、`hub.py`、`catalog.py`、`catalog.json`），
+内置一个示例技能在 `/data/skills`；要管真实中心库就把自己的库挂载到 `/data/skills`。
+
 只要读权限的场景用只读适配器（26 个只读工具，任何写工具都不注册，
 白名单工具若未标注只读则拒绝启动）：
 
@@ -390,7 +414,7 @@ Agent 不该把整个技能库塞进上下文。技能分三层按需返回，�
 | L3 资源 | `list_skill_resources` → `read_skill_resource` | 一次读一个参考文件或脚本 |
 
 搜索支持中文查询匹配英文描述，并索引正文前段，所以「frontmatter 英文、正文中文」
-的技能也能搜到。完整走一遍「发现 → 加载 → 读资源」约 7KB，而整库 SKILL.md 合计约 934KB。
+的技能也能搜到。完整走一遍「发现 → 加载 → 读资源」约 13KB，而整库 SKILL.md 合计约 1.3MB。
 
 分类、标签、依赖、上游来源、版本这些逻辑元数据存在 `hub.py` 旁边的 `catalog.json`，
 **不搬动、不复制任何技能目录**。
@@ -428,7 +452,7 @@ skill 按 `skills/` 目录识别。
 每次写入都先备份并记录原始路径，可以单文件回滚。各格式的照抄样例见
 [docs/MCP-SETUP.md](docs/MCP-SETUP.md)。
 
-> 本机构建时自动探测到 26 个 agent —— 这只是「这台机器装了哪些」，不是能力上限。
+> 本机构建时自动探测到 27 个 agent —— 这只是「这台机器装了哪些」，不是能力上限。
 
 ### 安全
 
